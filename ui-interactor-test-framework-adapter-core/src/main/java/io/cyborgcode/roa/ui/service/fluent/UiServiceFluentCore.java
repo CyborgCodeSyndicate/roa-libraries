@@ -76,27 +76,27 @@ public abstract class UiServiceFluentCore<
       L,
       D,
       E extends BaseUiElement,
-      SELF extends UiServiceFluentCore<L, D, E, SELF>
+      S extends UiServiceFluentCore<L, D, E, S>
       > extends FluentService {
 
-   protected InputServiceFluentCore<SELF, L, D, E> inputField;
-   protected ButtonServiceFluentCore<SELF, L, D, E> buttonField;
-   protected RadioServiceFluentCore<SELF, L, D, E> radioField;
-   protected CheckboxServiceFluentCore<SELF, L, D, E> checkboxField;
-   protected SelectServiceFluentCore<SELF, L, D, E> selectField;
-   protected ListServiceFluentCore<SELF, L, D, E> listField;
-   protected LoaderServiceFluentCore<SELF, L, D, E> loaderField;
-   protected LinkServiceFluentCore<SELF, L, D, E> linkField;
-   protected AlertServiceFluentCore<SELF, L, D, E> alertField;
-   protected TabServiceFluentCore<SELF, L, D, E> tabField;
-   protected ToggleServiceFluentCore<SELF, L, D, E> toggleField;
-   protected ModalServiceFluentCore<SELF, L, D, E> modalField;
-   protected AccordionServiceFluentCore<SELF, L, D, E> accordionField;
-   protected TableServiceFluentCore<SELF, L, D, E> table;
-   protected InterceptorServiceFluentCore<SELF> interceptor;
+   protected InputServiceFluentCore<S, L, D, E> inputField;
+   protected ButtonServiceFluentCore<S, L, D, E> buttonField;
+   protected RadioServiceFluentCore<S, L, D, E> radioField;
+   protected CheckboxServiceFluentCore<S, L, D, E> checkboxField;
+   protected SelectServiceFluentCore<S, L, D, E> selectField;
+   protected ListServiceFluentCore<S, L, D, E> listField;
+   protected LoaderServiceFluentCore<S, L, D, E> loaderField;
+   protected LinkServiceFluentCore<S, L, D, E> linkField;
+   protected AlertServiceFluentCore<S, L, D, E> alertField;
+   protected TabServiceFluentCore<S, L, D, E> tabField;
+   protected ToggleServiceFluentCore<S, L, D, E> toggleField;
+   protected ModalServiceFluentCore<S, L, D, E> modalField;
+   protected AccordionServiceFluentCore<S, L, D, E> accordionField;
+   protected TableServiceFluentCore<S, L, D, E> table;
+   protected InterceptorServiceFluentCore<S> interceptor;
    protected InsertionServiceRegistry<L> serviceRegistry;
    protected TableServiceRegistry<E> tableServiceRegistry;
-   protected InsertionServiceFluentCore<SELF> insertionService;
+   protected InsertionServiceFluentCore<S> insertionService;
    @Getter
    private final D driver;
 
@@ -106,6 +106,7 @@ public abstract class UiServiceFluentCore<
     * @param driver The {@link D} instance used for UI interactions.
     */
    @Autowired
+   @SuppressWarnings("java:S5993") // Retain the existing public constructor contract for library/reflection clients.
    public UiServiceFluentCore(D driver) {
       this.driver = driver;
    }
@@ -123,8 +124,8 @@ public abstract class UiServiceFluentCore<
     * @return The current instance of {@code UiServiceFluent} for method chaining.
     */
    @Override
-   public SELF validate(Runnable assertion) {
-      return (SELF) super.validate(assertion);
+   public S validate(Runnable assertion) {
+      return (S) super.validate(assertion);
    }
 
    /**
@@ -134,8 +135,8 @@ public abstract class UiServiceFluentCore<
     * @return The current instance of {@code UiServiceFluent} for method chaining.
     */
    @Override
-   public SELF validate(Consumer<SoftAssertions> assertion) {
-      return (SELF) super.validate(assertion);
+   public S validate(Consumer<SoftAssertions> assertion) {
+      return (S) super.validate(assertion);
    }
 
 
@@ -266,8 +267,8 @@ public abstract class UiServiceFluentCore<
                                       LinkServiceCore<E, L> linkService) {
       tableServiceRegistry.registerService(InputComponentType.class, (TableFilter<E>) inputService);
       tableServiceRegistry.registerService(InputComponentType.class, (TableInsertion<E>) inputService);
-      tableServiceRegistry.registerService(ButtonComponentType.class, (TableInsertion<E>) buttonService);
-      tableServiceRegistry.registerService(LinkComponentType.class, (TableInsertion<E>) linkService);
+      tableServiceRegistry.registerService(ButtonComponentType.class, buttonService);
+      tableServiceRegistry.registerService(LinkComponentType.class, linkService);
    }
 
    /**
@@ -286,13 +287,13 @@ public abstract class UiServiceFluentCore<
     */
    @Override
    @SuppressWarnings("java:S1185")
-   protected void validation(List<AssertionResult<Object>> assertionResults) {
+   public void validation(List<AssertionResult<Object>> assertionResults) {
       super.validation(assertionResults);
    }
 
    @SuppressWarnings("unchecked")
-   protected final SELF self() {
-      return (SELF) this;
+   protected final S self() {
+      return (S) this;
    }
 
 }

@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -120,6 +121,8 @@ public abstract class BaseLoginClient implements LoginClient {
     * @param username  The username of the user.
     * @param password  The password of the user.
     */
+   // Selenium returns a non-null condition; its nullable result is required for wait polling.
+   @SuppressWarnings("java:S4449")
    private void performLoginAndCache(SuperUiServiceFluent<?> uiService, LoginKey loginKey, String username,
                                      String password) {
       loginImpl(uiService, username, password);
@@ -134,7 +137,8 @@ public abstract class BaseLoginClient implements LoginClient {
          throw new AuthenticationUiException("Logging in was not successful", e);
       }
 
-      urlAfterLoggingMap.put(loginKey, smartWebDriver.getCurrentUrl());
+      urlAfterLoggingMap.put(loginKey, Objects.requireNonNull(smartWebDriver.getCurrentUrl(),
+            "Post-login URL must not be null"));
 
       WebDriver driver = smartWebDriver.getOriginal();
       Set<Cookie> cookies = driver.manage().getCookies();
@@ -150,6 +154,8 @@ public abstract class BaseLoginClient implements LoginClient {
     * @param uiService   The UI service used for browser interactions.
     * @param sessionInfo The stored session information.
     */
+   // Selenium returns a non-null condition; its nullable result is required for wait polling.
+   @SuppressWarnings("java:S4449")
    private void restoreSession(SuperUiServiceFluent<?> uiService, SessionInfo sessionInfo, String urlAfterLogging) {
       SmartWebDriver smartWebDriver = uiService.getDriver();
       WebDriver driver = smartWebDriver.getOriginal();

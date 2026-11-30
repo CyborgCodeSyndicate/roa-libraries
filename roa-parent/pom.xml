@@ -82,7 +82,7 @@
 
         <maven-compiler-plugin.version>3.14.1</maven-compiler-plugin.version>
         <maven-surefire-plugin.version>3.5.4</maven-surefire-plugin.version>
-        <parent-pom.version>1.0.0-rc-2</parent-pom.version>
+        <parent-pom.version>0.0.0-SNAPSHOT-32f19f5-45436157639</parent-pom.version>
 
         <logFileName>roa.log</logFileName>
         <log4j2.scriptEnableLanguages>javascript</log4j2.scriptEnableLanguages>
@@ -144,6 +144,26 @@
             <dependency>
                 <groupId>io.cyborgcode.roa</groupId>
                 <artifactId>ui-interactor-test-framework-adapter</artifactId>
+                <version>${project.parent.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.cyborgcode.roa</groupId>
+                <artifactId>ui-interactor-core</artifactId>
+                <version>${project.parent.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.cyborgcode.roa</groupId>
+                <artifactId>ui-interactor-playwright</artifactId>
+                <version>${project.parent.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.cyborgcode.roa</groupId>
+                <artifactId>ui-interactor-test-framework-adapter-core</artifactId>
+                <version>${project.parent.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.cyborgcode.roa</groupId>
+                <artifactId>ui-interactor-test-framework-adapter-playwright</artifactId>
                 <version>${project.parent.version}</version>
             </dependency>
         </dependencies>

@@ -1,14 +1,12 @@
 package io.cyborgcode.roa.ui.service.tables;
 
 
-import io.cyborgcode.roa.framework.decorators.DecoratorsFactory;
 import io.cyborgcode.roa.framework.storage.Storage;
 import io.cyborgcode.roa.ui.components.base.BaseUiElement;
 import io.cyborgcode.roa.ui.components.table.base.TableField;
 import io.cyborgcode.roa.ui.components.table.filters.FilterStrategy;
 import io.cyborgcode.roa.ui.components.table.service.TableService;
 import io.cyborgcode.roa.ui.components.table.sort.SortingStrategy;
-import io.cyborgcode.roa.ui.service.fluent.SuperUiServiceFluentCore;
 import io.cyborgcode.roa.ui.service.fluent.UiServiceFluentCore;
 import io.cyborgcode.roa.validator.core.Assertion;
 import io.qameta.allure.Allure;
@@ -40,7 +38,6 @@ public class TableServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
    private final T uiServiceFluent;
    private final Storage storage;
    private final D driver;
-   private final DecoratorsFactory decoratorsFactory = new DecoratorsFactory();
 
    /**
     * Constructs a new {@code TableServiceFluent} instance.
@@ -513,8 +510,7 @@ public class TableServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
       }
 
       var validationResults = tableService.validate(tableData, assertions);
-      decoratorsFactory.decorate(uiServiceFluent, SuperUiServiceFluentCore.class)
-            .validation(validationResults);
+      uiServiceFluent.validation(validationResults);
 
       Allure.step("[UI - Table] Validation completed for table element");
       return uiServiceFluent;

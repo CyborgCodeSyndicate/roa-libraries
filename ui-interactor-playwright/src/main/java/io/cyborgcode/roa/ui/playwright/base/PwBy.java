@@ -25,7 +25,7 @@ public final class PwBy {
    }
 
    public PwElement on(Page page) {
-      return (PwElement) page.locator(selector);
+      return PwElement.of(page.locator(this.selector));
    }
 
    public PwElement within(PwElement root) {

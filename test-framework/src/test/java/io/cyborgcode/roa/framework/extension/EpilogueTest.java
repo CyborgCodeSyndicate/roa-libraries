@@ -27,6 +27,8 @@ import java.util.Optional;
 
 import static io.cyborgcode.roa.framework.storage.StoreKeys.HTML;
 import static io.cyborgcode.roa.framework.storage.StoreKeys.START_TIME;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -67,7 +69,7 @@ class EpilogueTest {
         testContextManagerMock.when(() -> TestContextManager.getSuperQuest(mockContext)).thenReturn(mockSuperQuest);
         Storage dummyStorage = mock(Storage.class);
         when(mockSuperQuest.getStorage()).thenReturn(dummyStorage);
-        when(dummyStorage.sub(eq(StorageKeysTest.ARGUMENTS))).thenReturn(subStorage);
+        when(dummyStorage.sub(StorageKeysTest.ARGUMENTS)).thenReturn(subStorage);
 
         // Mock ResourceLoader
         resourceLoaderMock.when(() -> ResourceLoader.loadResourceFile(anyString()))
@@ -75,7 +77,7 @@ class EpilogueTest {
 
         // Setup common mocks for each test
         when(mockContext.getStore(ExtensionContext.Namespace.GLOBAL)).thenReturn(mockStore);
-        when(mockStore.get(eq(START_TIME), eq(long.class))).thenReturn(123L);
+        when(mockStore.get(START_TIME, long.class)).thenReturn(123L);
         when(mockContext.getExecutionException()).thenReturn(Optional.empty());
 
         // Setup method mock
@@ -137,6 +139,20 @@ class EpilogueTest {
     }
 
     @Test
+    @DisplayName("Should reject missing start time without inventing a duration")
+    void shouldRejectMissingStartTime() {
+        List<String> htmlContent = new ArrayList<>(List.of("<td>Some content</td>"));
+        when(mockStore.get(HTML, List.class)).thenReturn(htmlContent);
+        when(mockStore.get(START_TIME, long.class)).thenReturn(null);
+
+        NullPointerException exception = assertThrows(NullPointerException.class,
+                () -> epilogue.afterTestExecution(mockContext));
+
+        assertEquals("Test start time must be initialized before test completion", exception.getMessage());
+        verify(mockContext, never()).getDisplayName();
+    }
+
+    @Test
     @DisplayName("Should create new list when html list don't exist")
     void shouldCreateNewList_WhenHtmlListDontExist() {
         // Given
@@ -145,7 +161,7 @@ class EpilogueTest {
             customAllureMock.when(() -> CustomAllureListener.isStepActive(StepType.TEAR_DOWN.getDisplayName()))
                     .thenReturn(true);
             when(mockStore.get(HTML)).thenReturn(null);
-            when(mockStore.get(eq(HTML), eq(List.class))).thenReturn(null);
+            when(mockStore.get(HTML, List.class)).thenReturn(null);
             when(mockContext.getExecutionException()).thenReturn(Optional.of(new RuntimeException("Test failure")));
             Epilogue spyEpilogue = spy(new Epilogue());
 

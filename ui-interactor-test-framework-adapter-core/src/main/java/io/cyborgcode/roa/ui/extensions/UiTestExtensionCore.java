@@ -108,11 +108,14 @@ public abstract class UiTestExtensionCore<L, D, E extends BaseUiElement> impleme
     */
    @Override
    public void afterTestExecution(final ExtensionContext context) {
-      if (context.getExecutionException().isEmpty() && getUiFrameworkConfig().makeScreenshotOnPassedTest()) {
-         takeScreenshot(context, context.getDisplayName());
+      try {
+         if (context.getExecutionException().isEmpty() && getUiFrameworkConfig().makeScreenshotOnPassedTest()) {
+            takeScreenshot(context, context.getDisplayName());
+         }
+         attachInterceptedResponses(context);
+      } finally {
+         closeDriverIfNotKept(context);
       }
-      attachInterceptedResponses(context);
-      closeDriverIfNotKept(context);
    }
 
 
@@ -284,9 +287,9 @@ public abstract class UiTestExtensionCore<L, D, E extends BaseUiElement> impleme
     * @param context The current test execution context.
     */
    private void attachInterceptedResponses(final ExtensionContext context) {
-      List<ApiResponse> responses = getSuperQuest(context).getStorage().sub(UI).getAllByClass(RESPONSES,
-            ApiResponse.class);
-      if (!responses.isEmpty()) {
+      List<ApiResponse> responses = getSuperQuest(context).getStorage().sub(UI).get(RESPONSES,
+            new ParameterizedTypeReference<>() {});
+      if (responses != null && !responses.isEmpty()) {
          String formattedResponses = ResponseFormatter.formatResponses(responses);
          Allure.addAttachment("Intercepted Requests", "text/html",
                new ByteArrayInputStream(formattedResponses.getBytes(StandardCharsets.UTF_8)), ".html");

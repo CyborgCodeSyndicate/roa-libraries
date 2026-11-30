@@ -248,7 +248,7 @@ public class SelectServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
       Allure.step("[UI - Select] Validating whether option " + value + " is "
             + (shouldBeEnabled ? "enabled" : "disabled") + " in select element " + element);
       element.before().accept(driver);
-      boolean enabled = selectService.isOptionVisible(element.componentType(), element.locator(), value);
+      boolean enabled = selectService.isOptionEnabled(element.componentType(), element.locator(), value);
       element.after().accept(driver);
       storage.sub(UI).put(element.enumImpl(), enabled);
 

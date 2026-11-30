@@ -24,6 +24,9 @@ import io.cyborgcode.roa.ui.playwright.config.UiConfig;
 import io.cyborgcode.roa.ui.playwright.service.fluent.SuperUiServiceFluent;
 import io.cyborgcode.roa.ui.playwright.service.fluent.UiServiceFluent;
 import io.cyborgcode.roa.ui.playwright.session.UiSession;
+import io.cyborgcode.roa.ui.playwright.validator.TableAssertionFunctions;
+import io.cyborgcode.roa.ui.validator.TableAssertionTypes;
+import io.cyborgcode.roa.validator.registry.AssertionRegistry;
 import io.cyborgcode.utilities.reflections.ReflectionUtil;
 import io.qameta.allure.Allure;
 import java.io.ByteArrayInputStream;
@@ -35,7 +38,6 @@ import java.security.CodeSource;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.extension.ExtensionContext;
-import org.junit.platform.launcher.LauncherSession;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
@@ -60,6 +62,35 @@ import static io.cyborgcode.roa.ui.storage.StorageKeysUi.USERNAME;
 public class UiTestExtension extends UiTestExtensionCore<PwBy, Page, PwElement> {
 
    private static final String PLAYWRIGHT_PACKAGE = "com.microsoft.playwright";
+
+
+
+   static {
+      AssertionRegistry.registerCustomAssertion(TableAssertionTypes.TABLE_NOT_EMPTY,
+            TableAssertionFunctions::validateTableNotEmpty);
+      AssertionRegistry.registerCustomAssertion(TableAssertionTypes.TABLE_ROW_COUNT,
+            TableAssertionFunctions::validateTableRowCount);
+      AssertionRegistry.registerCustomAssertion(TableAssertionTypes.EVERY_ROW_CONTAINS_VALUES,
+            TableAssertionFunctions::validateEveryRowContainsValues);
+      AssertionRegistry.registerCustomAssertion(TableAssertionTypes.TABLE_DOES_NOT_CONTAIN_ROW,
+            TableAssertionFunctions::validateTableDoesNotContainRow);
+      AssertionRegistry.registerCustomAssertion(TableAssertionTypes.ALL_ROWS_ARE_UNIQUE,
+            TableAssertionFunctions::validateAllRowsAreUnique);
+      AssertionRegistry.registerCustomAssertion(TableAssertionTypes.NO_EMPTY_CELLS,
+            TableAssertionFunctions::validateNoEmptyCells);
+      AssertionRegistry.registerCustomAssertion(TableAssertionTypes.COLUMN_VALUES_ARE_UNIQUE,
+            TableAssertionFunctions::validateColumnValuesAreUnique);
+      AssertionRegistry.registerCustomAssertion(TableAssertionTypes.TABLE_DATA_MATCHES_EXPECTED,
+            TableAssertionFunctions::validateTableDataMatchesExpected);
+      AssertionRegistry.registerCustomAssertion(TableAssertionTypes.ROW_NOT_EMPTY,
+            TableAssertionFunctions::validateRowNotEmpty);
+      AssertionRegistry.registerCustomAssertion(TableAssertionTypes.ROW_CONTAINS_VALUES,
+            TableAssertionFunctions::validateRowContainsValues);
+      AssertionRegistry.registerCustomAssertion(TableAssertionTypes.ALL_CELLS_ENABLED,
+            TableAssertionFunctions::validateAllCellsEnabled);
+      AssertionRegistry.registerCustomAssertion(TableAssertionTypes.ALL_CELLS_CLICKABLE,
+            TableAssertionFunctions::validateAllCellsClickable);
+   }
 
 
    /**
@@ -96,20 +127,30 @@ public class UiTestExtension extends UiTestExtensionCore<PwBy, Page, PwElement> 
    protected void closeDriverIfNotKept(final ExtensionContext context) {
       try {
          UiSession session = getSession(context);
-         Page page = session.getPage();
-         if (BaseLoginClientCore.getKeptDrivers().contains(page)) {
-            return;
+         boolean kept = false;
+         Path tracePath = null;
+         Path videoPath = null;
+         boolean testFailed;
+         UiConfig config;
+         String testName;
+         try {
+            Page page = session.getPage();
+            kept = BaseLoginClientCore.getKeptDrivers().contains(page);
+            if (kept) {
+               return;
+            }
+
+            testFailed = context.getExecutionException().isPresent();
+            config = getPlaywrightConfig();
+            BrowserContext browserContext = page.context();
+            testName = context.getDisplayName();
+            tracePath = saveTraceIfNeeded(browserContext, config, testFailed, testName);
+            videoPath = getVideoPath(page);
+         } finally {
+            if (!kept) {
+               session.close();
+            }
          }
-
-         boolean testFailed = context.getExecutionException().isPresent();
-         UiConfig config = getPlaywrightConfig();
-         BrowserContext browserContext = page.context();
-         String testName = context.getDisplayName();
-
-         Path tracePath = saveTraceIfNeeded(browserContext, config, testFailed, testName);
-         Path videoPath = getVideoPath(page);
-
-         browserContext.close();
          LogUi.info("Playwright session closed successfully.");
 
          attachVideoIfNeeded(videoPath, config, testFailed, testName);
@@ -179,7 +220,7 @@ public class UiTestExtension extends UiTestExtensionCore<PwBy, Page, PwElement> 
          BaseLoginClientCore<?, PwBy, Page, PwElement> baseLoginClient =
                type.getDeclaredConstructor().newInstance();
          SuperUiServiceFluent<?> superService =
-               (SuperUiServiceFluent<?>) decoratorsFactory.decorate(
+               decoratorsFactory.decorate(
                      uiServiceFluent, SuperUiServiceFluent.class);
          baseLoginClient.login(superService, username, password, cache);
       } catch (InstantiationException | IllegalAccessException | InvocationTargetException
@@ -250,9 +291,9 @@ public class UiTestExtension extends UiTestExtensionCore<PwBy, Page, PwElement> 
       if (!customUiServices.isEmpty()) {
          Class<? extends UiServiceFluent> customUiServiceFluentClass = customUiServices.get(0);
          try {
-            Page page = quest.artifact(UiServiceFluent.class, UiSession.class).getPage();
+            UiSession uiSession = quest.artifact(UiServiceFluent.class, UiSession.class);
             quest.registerRing(customUiServiceFluentClass, customUiServiceFluentClass.getDeclaredConstructor(
-                  Page.class, SuperQuest.class).newInstance(page, quest));
+                  UiSession.class, SuperQuest.class).newInstance(uiSession, quest));
             quest.removeRing(UiServiceFluent.class);
          } catch (InstantiationException | IllegalAccessException | InvocationTargetException
                   | NoSuchMethodException e) {
@@ -417,8 +458,4 @@ public class UiTestExtension extends UiTestExtensionCore<PwBy, Page, PwElement> 
       return codeSource != null ? codeSource.getLocation() : null;
    }
 
-   @Override
-   public void launcherSessionOpened(LauncherSession session) {
-      super.launcherSessionOpened(session);
-   }
 }

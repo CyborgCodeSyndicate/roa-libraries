@@ -97,18 +97,21 @@ class DecoratorsFactoryTest {
     @Test
     @DisplayName("decorate() should throw IllegalStateException when no matching constructor found")
     void testNoMatchingConstructorThrowsException() {
-        // Given
         MockTarget target = new MockTarget();
-
-        // When/Then
         IllegalStateException exception = assertThrows(
                 IllegalStateException.class,
                 () -> factory.decorate(target, MockDecoratorNoMatchingConstructor.class)
         );
-
-        // Verify exception message
         assertTrue(exception.getMessage().contains("Failed to create decorator"));
-        assertTrue(exception.getMessage().contains("No matching constructor found"));
+        assertTrue(exception.getMessage().contains("No compatible constructor found"));
+    }
+
+    @Test
+    @DisplayName("decorate() accepts an interface implemented through a parent class")
+    void testDecoratesInheritedInterface() {
+        ChildService target = new ChildService();
+        ServiceDecorator decorator = factory.decorate(target, ServiceDecorator.class);
+        assertSame(target, decorator.target());
     }
 
     @Test
@@ -161,6 +164,14 @@ class DecoratorsFactoryTest {
     }
 
     // Test decorator types
+    interface Service {}
+
+    static class ParentService implements Service {}
+
+    static class ChildService extends ParentService {}
+
+    record ServiceDecorator(Service target) {}
+
     record MockDecorator(MockTarget target) {}
 
     record MockDecoratorForSuperclass(MockTarget target) {}

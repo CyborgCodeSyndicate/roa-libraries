@@ -84,7 +84,9 @@ public class AllureStepHelper {
     * @param context The test execution context.
     */
    public static void setDescription(ExtensionContext context) {
-      List<String> htmlContent = (List<String>) context.getStore(ExtensionContext.Namespace.GLOBAL).get(HTML);
+      List<String> htmlContent = (List<String>) Objects.requireNonNull(
+            context.getStore(ExtensionContext.Namespace.GLOBAL).get(HTML),
+            "Test HTML metadata must be initialized before setting the description");
 
       String combinedHtml = htmlContent.stream()
             .filter(Objects::nonNull)

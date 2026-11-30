@@ -5,7 +5,9 @@ import com.microsoft.playwright.options.Cookie;
 import io.cyborgcode.roa.ui.authentication.BaseLoginClientCore;
 import io.cyborgcode.roa.ui.playwright.base.PwBy;
 import io.cyborgcode.roa.ui.playwright.base.PwElement;
+import io.cyborgcode.roa.ui.playwright.service.fluent.SuperUiServiceFluent;
 import io.cyborgcode.roa.ui.service.fluent.SuperUiServiceFluentCore;
+import io.cyborgcode.roa.ui.service.fluent.UiServiceFluentCore;
 import java.util.List;
 
 /**
@@ -38,6 +40,14 @@ public abstract class BaseLoginClient extends BaseLoginClientCore<List<Cookie>, 
                + " window.localStorage.setItem(key, data[key]); } }";
 
 
+   @Override
+   protected <T extends UiServiceFluentCore<PwBy, Page, PwElement, ?>> void loginImpl(T uiService, String username, String password) {
+      loginImpl(((SuperUiServiceFluent<?>) uiService), username, password);
+   }
+
+   // Intentional typed overload: the core override above delegates to this Playwright extension point.
+   @SuppressWarnings("java:S2177")
+   protected abstract <T extends SuperUiServiceFluent<?>> void loginImpl(T uiService, String username, String password);
    /**
     * Waits for the element identified by {@link #successfulLoginSelector()} to appear on the page,
     * indicating a successful login.

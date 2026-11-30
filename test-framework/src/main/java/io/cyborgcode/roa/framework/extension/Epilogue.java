@@ -60,7 +60,9 @@ public class Epilogue implements AfterTestExecutionCallback {
       context.getStore(ExtensionContext.Namespace.GLOBAL).put(HTML, htmlList);
       Throwable throwable = context.getExecutionException().orElse(null);
       String status = (throwable == null) ? "SUCCESS" : "FAILED";
-      long startTime = context.getStore(ExtensionContext.Namespace.GLOBAL).get(START_TIME, long.class);
+      long startTime = Objects.requireNonNull(
+            context.getStore(ExtensionContext.Namespace.GLOBAL).get(START_TIME, long.class),
+            "Test start time must be initialized before test completion");
       long durationInSeconds = (System.currentTimeMillis() - startTime) / 1000;
       logTestOutcome(context.getDisplayName(), status, durationInSeconds, throwable);
       if (!CustomAllureListener.isStepActive(TEAR_DOWN.getDisplayName())) {

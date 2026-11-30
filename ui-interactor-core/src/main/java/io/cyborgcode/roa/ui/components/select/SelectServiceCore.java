@@ -82,11 +82,11 @@ public interface SelectServiceCore<E extends BaseUiElement, L> extends Insertion
 
    void selectOptions(SelectComponentType componentType, L containerLocator, String... values);
 
-   default void selectOptions(L containerLocator, Strategy strategy) {
-      selectOptions(DEFAULT_TYPE, containerLocator, strategy);
+   default List<String> selectOptions(L containerLocator, Strategy strategy) {
+      return selectOptions(DEFAULT_TYPE, containerLocator, strategy);
    }
 
-   void selectOptions(SelectComponentType componentType, L containerLocator, Strategy strategy);
+   List<String> selectOptions(SelectComponentType componentType, L containerLocator, Strategy strategy);
 
    default List<String> getAvailableOptions(L containerLocator) {
       return getAvailableOptions(DEFAULT_TYPE, containerLocator);

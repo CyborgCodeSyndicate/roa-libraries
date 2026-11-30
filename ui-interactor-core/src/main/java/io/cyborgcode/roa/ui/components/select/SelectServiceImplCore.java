@@ -2,8 +2,6 @@ package io.cyborgcode.roa.ui.components.select;
 
 import io.cyborgcode.roa.ui.components.base.AbstractComponentServiceCore;
 import io.cyborgcode.roa.ui.components.base.BaseUiElement;
-import io.cyborgcode.roa.ui.components.select.SelectComponentType;
-import io.cyborgcode.roa.ui.components.select.SelectServiceCore;
 import io.cyborgcode.roa.ui.log.LogUi;
 import io.cyborgcode.roa.ui.util.strategy.Strategy;
 import java.util.List;
@@ -21,6 +19,8 @@ public abstract class SelectServiceImplCore<E extends BaseUiElement, C extends S
       implements SelectServiceCore<E, L> {
 
 
+   private static final String SELECTING_OPTIONS = "Selecting options";
+
    protected SelectServiceImplCore(final D driver) {
       super(driver);
    }
@@ -30,12 +30,12 @@ public abstract class SelectServiceImplCore<E extends BaseUiElement, C extends S
    }
 
    public void selectOptions(final SelectComponentType componentType, final E container, final String... values) {
-      LogUi.step("Selecting options");
+      LogUi.step(SELECTING_OPTIONS);
       selectComponent(componentType).selectOptions(container, values);
    }
 
    public List<String> selectOptions(final SelectComponentType componentType, final E container, final Strategy strategy) {
-      LogUi.step("Selecting options");
+      LogUi.step(SELECTING_OPTIONS);
       return selectComponent(componentType).selectOptions(container, strategy);
    }
 
@@ -56,13 +56,14 @@ public abstract class SelectServiceImplCore<E extends BaseUiElement, C extends S
    }
 
    public void selectOptions(final SelectComponentType componentType, final L containerLocator, final String... values) {
-      LogUi.step("Selecting options");
+      LogUi.step(SELECTING_OPTIONS);
       selectComponent(componentType).selectOptions(containerLocator, values);
    }
 
-   public void selectOptions(final SelectComponentType componentType, final L containerLocator, final Strategy strategy) {
-      LogUi.step("Selecting options");
-      selectComponent(componentType).selectOptions(containerLocator, strategy);
+   public List<String> selectOptions(final SelectComponentType componentType, final L containerLocator,
+                                     final Strategy strategy) {
+      LogUi.step(SELECTING_OPTIONS);
+      return selectComponent(componentType).selectOptions(containerLocator, strategy);
    }
 
    public List<String> getAvailableOptions(final SelectComponentType componentType, final L containerLocator) {

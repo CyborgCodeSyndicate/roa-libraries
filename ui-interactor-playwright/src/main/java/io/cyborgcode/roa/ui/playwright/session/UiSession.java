@@ -21,7 +21,9 @@ import lombok.Getter;
  */
 @Getter
 @Builder
-public class UiSession {
+public class UiSession implements AutoCloseable {
+
+   private boolean closed;
 
    /**
     * The Playwright instance managing the browser engine.
@@ -48,15 +50,31 @@ public class UiSession {
     *
     * <p>Resources are closed in reverse order of creation to ensure proper cleanup.
     */
+   @Override
    public void close() {
-      if (browserContext != null) {
-         browserContext.close();
+      if (closed) {
+         return;
       }
-      if (browser != null) {
-         browser.close();
+      closed = true;
+      RuntimeException failure = null;
+      Runnable[] cleanup = {
+         () -> { if (browserContext != null) { browserContext.close(); } },
+         () -> { if (browser != null) { browser.close(); } },
+         () -> { if (playwright != null) { playwright.close(); } }
+      };
+      for (Runnable action : cleanup) {
+         try {
+            action.run();
+         } catch (RuntimeException e) {
+            if (failure == null) {
+               failure = e;
+            } else {
+               failure.addSuppressed(e);
+            }
+         }
       }
-      if (playwright != null) {
-         playwright.close();
+      if (failure != null) {
+         throw failure;
       }
    }
 

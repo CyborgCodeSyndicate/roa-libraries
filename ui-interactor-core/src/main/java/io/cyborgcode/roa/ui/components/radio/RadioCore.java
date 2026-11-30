@@ -14,7 +14,7 @@ public interface RadioCore<E extends BaseUiElement, L> {
 
    void select(E container, String radioButtonText);
 
-   void select(E container, Strategy strategy);
+   String select(E container, Strategy strategy);
 
    void select(String radioButtonText);
 

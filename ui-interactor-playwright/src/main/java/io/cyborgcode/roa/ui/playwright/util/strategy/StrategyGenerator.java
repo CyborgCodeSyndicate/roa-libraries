@@ -3,7 +3,6 @@ package io.cyborgcode.roa.ui.playwright.util.strategy;
 
 import io.cyborgcode.roa.ui.playwright.base.PwElement;
 import io.cyborgcode.roa.ui.util.strategy.StrategyGeneratorService;
-import java.security.SecureRandom;
 import java.util.List;
 
 /**
@@ -54,6 +53,6 @@ public class StrategyGenerator {
     * @throws IllegalArgumentException if the list is null or empty.
     */
    public static PwElement getLastElementFromElements(List<PwElement> elements) {
-      return STRATEGY_GENERATOR_SERVICE.getFirstElementFromElements(elements);
+      return STRATEGY_GENERATOR_SERVICE.getLastElementFromElements(elements);
    }
 }

@@ -1,5 +1,6 @@
 package io.cyborgcode.roa.framework.decorators;
 
+import java.lang.reflect.Constructor;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import org.springframework.stereotype.Component;
@@ -39,7 +40,8 @@ public class DecoratorsFactory {
     * @return The decorated instance, or {@code null} if the target is {@code null}.
     * @throws IllegalStateException If no suitable constructor is found for the decorator.
     */
-   @SuppressWarnings("unchecked")
+   // Decorator extension points intentionally support non-public constructors.
+   @SuppressWarnings({"unchecked", "java:S3011"})
    public <T, K> K decorate(T target, Class<K> decoratorClass) {
       if (target == null) {
          return null;
@@ -49,25 +51,31 @@ public class DecoratorsFactory {
          return (K) cache.get(target);
       }
 
-      K decorator;
       try {
-         decorator = decoratorClass
-               .getDeclaredConstructor(target.getClass())
-               .newInstance(target);
-      } catch (NoSuchMethodException e) {
-         try {
-            decorator = decoratorClass
-                  .getDeclaredConstructor(target.getClass().getSuperclass())
-                  .newInstance(target);
-         } catch (ReflectiveOperationException e2) {
+         Constructor<?> bestMatch = null;
+
+         for (Constructor<?> constructor : decoratorClass.getDeclaredConstructors()) {
+            Class<?>[] parameterTypes = constructor.getParameterTypes();
+
+            if (parameterTypes.length == 1 && parameterTypes[0].isAssignableFrom(target.getClass())) {
+               bestMatch = constructor;
+               break;
+            }
+         }
+
+         if (bestMatch == null) {
             throw new IllegalStateException(
-                  "Failed to create decorator. "
-                        + "No matching constructor found for " + decoratorClass.getName()
+                  "Failed to create decorator. No compatible constructor found for "
+                        + decoratorClass.getName()
                         + " with " + target.getClass().getName()
-                        + " or its superclass: " + target.getClass().getSuperclass().getName(),
-                  e2
             );
          }
+
+         bestMatch.setAccessible(true);
+         K decorator = (K) bestMatch.newInstance(target);
+         cache.put(target, decorator);
+         return decorator;
+
       } catch (ReflectiveOperationException e) {
          throw new IllegalStateException(
                "Failed to create decorator " + decoratorClass.getName()
@@ -75,8 +83,5 @@ public class DecoratorsFactory {
                e
          );
       }
-
-      cache.put(target, decorator);
-      return decorator;
    }
 }

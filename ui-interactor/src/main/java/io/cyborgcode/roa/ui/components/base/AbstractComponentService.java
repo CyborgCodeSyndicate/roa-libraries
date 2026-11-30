@@ -36,7 +36,13 @@ public abstract class AbstractComponentService<T extends ComponentType, C> {
     * @throws NullPointerException if the provided driver is {@code null}.
     */
    protected AbstractComponentService(SmartWebDriver driver) {
-      this.driver = Objects.requireNonNull(driver, "Driver must not be null");
+      this(Objects.requireNonNull(driver, "Driver must not be null"), true);
+   }
+
+   // Validate before Object construction; the extra parameter distinguishes this private constructor.
+   @SuppressWarnings("java:S1172") // Signature discriminator keeps validation before Object construction.
+   private AbstractComponentService(SmartWebDriver driver, boolean validated) {
+      this.driver = driver;
       this.components = new HashMap<>();
    }
 

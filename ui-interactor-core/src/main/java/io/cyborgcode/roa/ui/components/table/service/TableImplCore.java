@@ -598,6 +598,7 @@ public abstract class TableImplCore<E extends BaseUiElement, L, D> extends BaseC
    }
 
 
+   @SuppressWarnings("unchecked") // Annotation class literals cannot carry the table element type.
    private CellLocator<L, E> mapToCellLocator(final Field field) {
       final Annotation annotation = field.getAnnotation(tableCellLocatorAnnotation());
 
@@ -608,7 +609,7 @@ public abstract class TableImplCore<E extends BaseUiElement, L, D> extends BaseC
             ).map(ci -> new CellInsertionComponent(ci.type(), ci.componentType(), ci.order()))
             .orElse(null);
 
-      final Class<? extends CellInsertionFunction> customCellInsertion = Optional.ofNullable(
+      final Class<? extends CellInsertionFunction<E>> customCellInsertion = (Class<? extends CellInsertionFunction<E>>) Optional.ofNullable(
             field.getAnnotation(CustomCellInsertion.class)
       ).map(CustomCellInsertion::insertionFunction).orElse(null);
 
@@ -617,13 +618,13 @@ public abstract class TableImplCore<E extends BaseUiElement, L, D> extends BaseC
             ).map(ci -> new CellFilterComponent(ci.type(), ci.componentType()))
             .orElse(null);
 
-      final Class<? extends CellFilterFunction> customCellFilter = Optional.ofNullable(
+      final Class<? extends CellFilterFunction<E>> customCellFilter = (Class<? extends CellFilterFunction<E>>) Optional.ofNullable(
             field.getAnnotation(CustomCellFilter.class)
       ).map(CustomCellFilter::cellFilterFunction).orElse(null);
 
       final boolean isCollection = Collection.class.isAssignableFrom(field.getType());
 
-      return new CellLocator(
+      return new CellLocator<>(
             field.getName(),
             tableCellLocatorInfo.getCellSelector(),
             tableCellLocatorInfo.getCellTextSelector(),
@@ -646,7 +647,8 @@ public abstract class TableImplCore<E extends BaseUiElement, L, D> extends BaseC
                setter.invoke(instance, testValue);
                success = true;
                break;
-            } catch (InvocationTargetException | IllegalAccessException ex) {
+            } catch (InvocationTargetException | IllegalAccessException | IllegalArgumentException |
+                     ClassCastException ex) {
                // Try next accepted value
             }
          }
@@ -862,13 +864,12 @@ public abstract class TableImplCore<E extends BaseUiElement, L, D> extends BaseC
       field.setAccessible(true);
       try {
          Object value = field.get(data);
-         if (value instanceof TableCell cell) {
+         if (value instanceof TableCell<?> cell) {
             return cell.getText() == null ? new String[0] : new String[] {cell.getText()};
          } else if (value instanceof List<?> list) {
             return list.stream()
                   .filter(TableCell.class::isInstance)
-                  .map(TableCell.class::cast)
-                  .map(TableCell::getText)
+                  .map(cell -> ((TableCell<?>) cell).getText())
                   .filter(Objects::nonNull)
                   .toArray(String[]::new);
          }

@@ -35,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@SuppressWarnings("java:S5786") // Public enclosing class keeps its reflection-based configuration fixtures accessible.
 public class AllureStepHelperTest {
 
     @Mock
@@ -60,6 +61,7 @@ public class AllureStepHelperTest {
 
     @CustomTestAnnotation("SomeValue")
     public void customAnnotatedTestMethod() {
+        // Annotation-only fixture inspected through reflection; no invocation behavior is required.
     }
 
     // Config with a method that lacks a key annotation
@@ -160,6 +162,20 @@ public class AllureStepHelperTest {
             // Then
             String expectedHtml = "<div style='margin: 20px;'><td>Some content</td><td>Other content</td></div>";
             mockedAllure.verify(() -> Allure.descriptionHtml(eq(expectedHtml)), times(1));
+        }
+    }
+    @Test
+    @DisplayName("Should reject missing HTML metadata without writing a description")
+    void shouldRejectMissingHtmlMetadata() {
+        when(mockContext.getStore(ExtensionContext.Namespace.GLOBAL)).thenReturn(mockStore);
+
+        try (MockedStatic<Allure> mockedAllure = mockStatic(Allure.class)) {
+            NullPointerException exception = assertThrows(NullPointerException.class,
+                    () -> AllureStepHelper.setDescription(mockContext));
+
+            assertEquals("Test HTML metadata must be initialized before setting the description",
+                    exception.getMessage());
+            mockedAllure.verifyNoInteractions();
         }
     }
     //setDescription - END
@@ -358,7 +374,7 @@ public class AllureStepHelperTest {
             AllureStepHelper.setUpTestMetadata(mockContext);
 
             // Then
-            verify(mockStore, times(1)).put(eq(HTML), eq(htmlList));
+            verify(mockStore, times(1)).put(HTML, htmlList);
         }
     }
 

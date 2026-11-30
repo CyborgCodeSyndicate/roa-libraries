@@ -4,7 +4,7 @@ import java.util.Arrays;
 import java.util.Objects;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.lang.NonNull;
+import org.jspecify.annotations.NonNull;
 import org.springframework.test.context.ContextCustomizer;
 import org.springframework.test.context.MergedContextConfiguration;
 
@@ -35,7 +35,13 @@ public class FrameworkAdapterContextCustomizer implements ContextCustomizer {
     *                     Must not be {@code null}.
     */
    public FrameworkAdapterContextCustomizer(String[] basePackages) {
-      this.basePackages = Objects.requireNonNull(basePackages, "Base packages must not be null");
+      this(Objects.requireNonNull(basePackages, "Base packages must not be null"), true);
+   }
+
+   // Validate before Object construction; the extra parameter distinguishes this private constructor.
+   @SuppressWarnings("java:S1172") // Signature discriminator keeps validation before Object construction.
+   private FrameworkAdapterContextCustomizer(String[] basePackages, boolean validated) {
+      this.basePackages = basePackages;
    }
 
    /**

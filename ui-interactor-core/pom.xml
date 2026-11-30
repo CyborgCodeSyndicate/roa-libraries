@@ -3,11 +3,6 @@
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
-    <!--    <parent>-->
-    <!--        <groupId>io.cyborgcode.utilities</groupId>-->
-    <!--        <artifactId>parent-pom</artifactId>-->
-    <!--        <version>1.0.0-rc-2</version>-->
-    <!--    </parent>-->
 
 
     <groupId>io.cyborgcode.roa</groupId>
@@ -18,12 +13,11 @@
 
     <properties>
         <github.repo.name>roa-libraries</github.repo.name>
-        <utilities.version>1.0.0-rc-2</utilities.version>
+        <utilities.version>0.0.0-SNAPSHOT-32f19f5-45436157639</utilities.version>
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <shared-static-data.version>${utilities.version}</shared-static-data.version>
-        <playwright.version>1.49.0</playwright.version>
     </properties>
 
     <dependencyManagement>
@@ -31,7 +25,7 @@
             <dependency>
                 <groupId>io.cyborgcode.utilities</groupId>
                 <artifactId>parent-pom</artifactId>
-                <version>1.0.0-rc-2</version>
+                <version>${utilities.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>

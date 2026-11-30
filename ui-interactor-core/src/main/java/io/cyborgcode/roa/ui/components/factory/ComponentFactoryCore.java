@@ -93,12 +93,36 @@ public class ComponentFactoryCore {
     */
    public static <T, D> T createInstance(Class<? extends T> implClass, D driver) {
       try {
-         return implClass.getDeclaredConstructor(driver.getClass()).newInstance(driver);
-      } catch (InstantiationException | IllegalAccessException | InvocationTargetException
-               | NoSuchMethodException e) {
+         return createCompatibleInstance(implClass, driver);
+      } catch (InstantiationException | IllegalAccessException | InvocationTargetException | NoSuchMethodException e) {
          LogUi.error("Failed to create instance of " + implClass.getName(), e);
          throw new ComponentCreationException("Failed to create instance of " + implClass.getName(), e);
       }
+   }
+
+   private static <T, D> T createCompatibleInstance(Class<? extends T> implClass, D driver)
+         throws InstantiationException, IllegalAccessException, InvocationTargetException, NoSuchMethodException {
+      try {
+         return implClass.getDeclaredConstructor(driver.getClass()).newInstance(driver);
+      } catch (NoSuchMethodException ignored) {
+         return createAssignableInstance(implClass, driver);
+      }
+   }
+
+   // The fallback deliberately supports non-public constructors accepting a driver interface/superclass.
+   @SuppressWarnings({"unchecked", "java:S3011"})
+   private static <T, D> T createAssignableInstance(Class<? extends T> implClass, D driver)
+         throws InstantiationException, IllegalAccessException, InvocationTargetException, NoSuchMethodException {
+      for (var constructor : implClass.getDeclaredConstructors()) {
+         Class<?>[] parameterTypes = constructor.getParameterTypes();
+         if (parameterTypes.length == 1 && parameterTypes[0].isAssignableFrom(driver.getClass())) {
+            constructor.setAccessible(true);
+            return (T) constructor.newInstance(driver);
+         }
+      }
+      throw new NoSuchMethodException(
+            "No compatible constructor found for " + implClass.getName()
+                  + " with driver type " + driver.getClass().getName());
    }
 
    /**

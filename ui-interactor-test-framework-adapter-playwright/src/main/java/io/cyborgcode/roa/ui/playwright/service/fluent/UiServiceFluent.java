@@ -22,7 +22,9 @@ import io.cyborgcode.roa.ui.playwright.components.tab.TabServiceImpl;
 import io.cyborgcode.roa.ui.playwright.components.table.service.TableServiceImpl;
 import io.cyborgcode.roa.ui.playwright.components.toggle.ToggleServiceImpl;
 import io.cyborgcode.roa.ui.playwright.service.InsertionServiceElementImpl;
+import io.cyborgcode.roa.ui.playwright.service.tables.TableServiceFluent;
 import io.cyborgcode.roa.ui.playwright.session.UiSession;
+import io.cyborgcode.roa.ui.playwright.validator.UiTableValidatorImpl;
 import io.cyborgcode.roa.ui.service.InsertionServiceElementImplCore;
 import io.cyborgcode.roa.ui.service.fluent.UiServiceFluentCore;
 import io.cyborgcode.roa.ui.validator.UiTableValidator;
@@ -48,6 +50,8 @@ public class UiServiceFluent<T extends UiServiceFluent<T>> extends UiServiceFlue
 
 
    private final UiSession uiSession;
+   private NavigationServiceFluent<T> navigation;
+   private ValidationServiceFluent<T> validation;
    /**
     * Constructs a new {@code UiServiceFluent} instance with the specified Playwright Page.
     *
@@ -66,8 +70,9 @@ public class UiServiceFluent<T extends UiServiceFluent<T>> extends UiServiceFlue
     * @return The current instance for method chaining.
     */
    @Override
+   @SuppressWarnings("java:S1185") // Preserve the declared covariant return type for existing compiled clients.
    public T validate(Runnable assertion) {
-      return (T) super.validate(assertion);
+      return super.validate(assertion);
    }
 
    /**
@@ -77,8 +82,9 @@ public class UiServiceFluent<T extends UiServiceFluent<T>> extends UiServiceFlue
     * @return The current instance for method chaining.
     */
    @Override
+   @SuppressWarnings("java:S1185") // Preserve the declared covariant return type for existing compiled clients.
    public T validate(Consumer<SoftAssertions> assertion) {
-      return (T) super.validate(assertion);
+      return super.validate(assertion);
    }
 
 
@@ -167,6 +173,8 @@ public class UiServiceFluent<T extends UiServiceFluent<T>> extends UiServiceFlue
    @SuppressWarnings("java:S3740")
    protected void postQuestSetupInitialization() {
       super.postQuestSetupInitialization();
+      navigation = new NavigationServiceFluent<>(self(), getDriver());
+      validation = new ValidationServiceFluent<>(self(), getDriver());
       inputField = new InputServiceFluent<>(self(), quest.getStorage(), inputService(), getDriver());
       buttonField = new ButtonServiceFluent<>(self(), quest.getStorage(), buttonService(), getDriver());
       radioField = new RadioServiceFluent<>(self(), quest.getStorage(), radioService(), getDriver());
@@ -180,6 +188,13 @@ public class UiServiceFluent<T extends UiServiceFluent<T>> extends UiServiceFlue
       toggleField = new ToggleServiceFluent<>(self(), quest.getStorage(), toggleService(), getDriver());
       modalField = new ModalServiceFluent<>(self(), quest.getStorage(), modalService(), getDriver());
       accordionField = new AccordionServiceFluent<>(self(), quest.getStorage(), accordionService(), getDriver());
+      insertionService =
+            new InsertionServiceFluent<>(insertionServiceElement(serviceRegistry), self(), quest.getStorage());
+      UiTableValidator uiTableValidator = new UiTableValidatorImpl();
+      table =
+            new TableServiceFluent(this, quest.getStorage(),
+                  new TableServiceImpl(uiSession.getPage(), tableServiceRegistry, uiTableValidator),
+                  uiSession.getPage());
    }
 
 
@@ -190,7 +205,7 @@ public class UiServiceFluent<T extends UiServiceFluent<T>> extends UiServiceFlue
     */
    @Override
    @SuppressWarnings("java:S1185")
-   protected void validation(List<AssertionResult<Object>> assertionResults) {
+   public void validation(List<AssertionResult<Object>> assertionResults) {
       super.validation(assertionResults);
    }
 

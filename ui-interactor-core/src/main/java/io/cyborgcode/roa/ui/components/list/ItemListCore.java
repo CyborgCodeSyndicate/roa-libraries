@@ -14,13 +14,13 @@ public interface ItemListCore<E extends BaseUiElement, L> {
 
    void select(E container, String... itemText);
 
-   void select(E container, Strategy strategy);
+   String select(E container, Strategy strategy);
 
    void select(String... itemText);
 
    void deSelect(E container, String... itemText);
 
-   void deSelect(E container, Strategy strategy);
+   String deSelect(E container, Strategy strategy);
 
    void deSelect(String... itemText);
 

@@ -32,26 +32,39 @@ public class UiSessionCreator {
     * @param provider The browser provider for the desired browser type.
     * @return A fully initialized {@link UiSession}.
     */
+   // Cleanup partially created resources for any failure, then rethrow the same Error without recovery.
+   @SuppressWarnings("java:S1181")
    public UiSession createSession(final SessionConfig config, final BrowserProvider provider) {
       LogUi.info("Creating Playwright session for browser type: '{}'", provider.getBrowserType());
 
       final Playwright playwright = Playwright.create();
-      final Browser browser = createBrowser(playwright, config, provider);
-      final BrowserContext browserContext = createBrowserContext(browser, config);
-      final Page page = createPage(browserContext, config);
+      Browser browser = null;
+      BrowserContext browserContext = null;
+      try {
+         browser = createBrowser(playwright, config, provider);
+         browserContext = createBrowserContext(browser, config);
+         final Page page = createPage(browserContext, config);
 
-      if (config.isEnableTracing()) {
-         startTracing(browserContext);
+         if (config.isEnableTracing()) {
+            startTracing(browserContext);
+         }
+
+         LogUi.info("Playwright session created successfully for browser type: '{}'", provider.getBrowserType());
+         return UiSession.builder()
+               .playwright(playwright)
+               .browser(browser)
+               .browserContext(browserContext)
+               .page(page)
+               .build();
+      } catch (RuntimeException | Error failure) {
+         try {
+            UiSession.builder().playwright(playwright).browser(browser)
+                  .browserContext(browserContext).build().close();
+         } catch (RuntimeException cleanupFailure) {
+            failure.addSuppressed(cleanupFailure);
+         }
+         throw failure;
       }
-
-      LogUi.info("Playwright session created successfully for browser type: '{}'", provider.getBrowserType());
-
-      return UiSession.builder()
-            .playwright(playwright)
-            .browser(browser)
-            .browserContext(browserContext)
-            .page(page)
-            .build();
    }
 
    /**

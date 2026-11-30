@@ -62,10 +62,10 @@ import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.devtools.DevTools;
-import org.openqa.selenium.devtools.v144.network.Network;
-import org.openqa.selenium.devtools.v144.network.model.RequestId;
-import org.openqa.selenium.devtools.v144.network.model.RequestWillBeSent;
-import org.openqa.selenium.devtools.v144.network.model.ResponseReceived;
+import org.openqa.selenium.devtools.latest.network.Network;
+import org.openqa.selenium.devtools.latest.network.model.RequestId;
+import org.openqa.selenium.devtools.latest.network.model.RequestWillBeSent;
+import org.openqa.selenium.devtools.latest.network.model.ResponseReceived;
 import org.openqa.selenium.support.ui.WebDriverWait;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.ParameterizedTypeReference;
@@ -430,7 +430,7 @@ class UiTestExtensionTest extends BaseUnitUITest {
          Storage ui = mock(Storage.class);
 
          // quest -> SmartWebDriver -> HasOriginal -> ChromeDriver -> DevTools
-         when(quest.artifact(eq(UiServiceFluent.class), eq(SmartWebDriver.class)))
+         when(quest.artifact(UiServiceFluent.class, SmartWebDriver.class))
             .thenReturn(smart);
          when(smart.getOriginal()).thenReturn(proxy);
          when(proxy.getOriginal()).thenReturn(chrome);
@@ -667,7 +667,7 @@ class UiTestExtensionTest extends BaseUnitUITest {
 
          // 5) stub SuperQuest.artifact(...) to return our SmartWebDriver
          SuperQuest quest = mock(SuperQuest.class);
-         when(quest.artifact(eq(UiServiceFluent.class), eq(SmartWebDriver.class)))
+         when(quest.artifact(UiServiceFluent.class, SmartWebDriver.class))
             .thenReturn(smart);
 
          // 6) stub out its Storage so no NPEs (we don't actually verify puts here)
@@ -702,7 +702,7 @@ class UiTestExtensionTest extends BaseUnitUITest {
          when(smart.getOriginal()).thenReturn(nonChromeProxy);
 
          SuperQuest quest = mock(SuperQuest.class);
-         when(quest.artifact(eq(UiServiceFluent.class), eq(SmartWebDriver.class)))
+         when(quest.artifact(UiServiceFluent.class, SmartWebDriver.class))
             .thenReturn(smart);
 
          // here we *unwrap* the InvocationTargetException*:
@@ -1197,7 +1197,7 @@ class UiTestExtensionTest extends BaseUnitUITest {
 
          // now simulate a request event
          var fakeReqEvent = mock(RequestWillBeSent.class);
-         var fakeReq = mock(org.openqa.selenium.devtools.v144.network.model.Request.class);
+         var fakeReq = mock(org.openqa.selenium.devtools.latest.network.model.Request.class);
          when(fakeReq.getMethod()).thenReturn("GET");
          when(fakeReqEvent.getRequest()).thenReturn(fakeReq);
          RequestId rid = new RequestId("rid-1");
@@ -1207,7 +1207,7 @@ class UiTestExtensionTest extends BaseUnitUITest {
 
          // simulate a matching response event
          var fakeRespEvent = mock(ResponseReceived.class);
-         var fakeResp = mock(org.openqa.selenium.devtools.v144.network.model.Response.class);
+         var fakeResp = mock(org.openqa.selenium.devtools.latest.network.model.Response.class);
          when(fakeResp.getStatus()).thenReturn(200);
          when(fakeResp.getUrl()).thenReturn("https://example.com/foo");
          when(fakeRespEvent.getResponse()).thenReturn(fakeResp);
@@ -1260,7 +1260,7 @@ class UiTestExtensionTest extends BaseUnitUITest {
             (Consumer<ResponseReceived>) listenerCaptor.getAllValues().get(1);
 
          // fire a fake request so we map rid → method
-         var fakeReq = mock(org.openqa.selenium.devtools.v144.network.model.Request.class);
+         var fakeReq = mock(org.openqa.selenium.devtools.latest.network.model.Request.class);
          when(fakeReq.getMethod()).thenReturn("DELETE");
          var fakeReqEvent = mock(RequestWillBeSent.class);
          when(fakeReqEvent.getRequest()).thenReturn(fakeReq);
@@ -1269,7 +1269,7 @@ class UiTestExtensionTest extends BaseUnitUITest {
          reqListener.accept(fakeReqEvent);
 
          // now fire a fake response whose URL contains "foo"
-         var fakeResp = mock(org.openqa.selenium.devtools.v144.network.model.Response.class);
+         var fakeResp = mock(org.openqa.selenium.devtools.latest.network.model.Response.class);
          when(fakeResp.getStatus()).thenReturn(500);
          when(fakeResp.getUrl()).thenReturn("https://error/foo");
          var fakeRespEvent = mock(ResponseReceived.class);
@@ -1320,7 +1320,7 @@ class UiTestExtensionTest extends BaseUnitUITest {
 
          // simulate the request
          var reqEvent = mock(RequestWillBeSent.class);
-         var req = mock(org.openqa.selenium.devtools.v144.network.model.Request.class);
+         var req = mock(org.openqa.selenium.devtools.latest.network.model.Request.class);
          when(req.getMethod()).thenReturn("PATCH");
          when(reqEvent.getRequest()).thenReturn(req);
          RequestId rid = new RequestId("x");
@@ -1329,7 +1329,7 @@ class UiTestExtensionTest extends BaseUnitUITest {
 
          // simulate a response whose URL does *not* contain "nomatch"
          var resEvent = mock(ResponseReceived.class);
-         var res = mock(org.openqa.selenium.devtools.v144.network.model.Response.class);
+         var res = mock(org.openqa.selenium.devtools.latest.network.model.Response.class);
          when(res.getStatus()).thenReturn(418);
          when(res.getUrl()).thenReturn("https://example.com/foo");
          when(resEvent.getResponse()).thenReturn(res);
@@ -1372,7 +1372,7 @@ class UiTestExtensionTest extends BaseUnitUITest {
 
          // fire the request → method mapping
          var reqEvent = mock(RequestWillBeSent.class);
-         var req = mock(org.openqa.selenium.devtools.v144.network.model.Request.class);
+         var req = mock(org.openqa.selenium.devtools.latest.network.model.Request.class);
          when(req.getMethod()).thenReturn("HEAD");
          when(reqEvent.getRequest()).thenReturn(req);
          RequestId rid = new RequestId("y");
@@ -1381,7 +1381,7 @@ class UiTestExtensionTest extends BaseUnitUITest {
 
          // fire a matching response
          var resEvent = mock(ResponseReceived.class);
-         var res = mock(org.openqa.selenium.devtools.v144.network.model.Response.class);
+         var res = mock(org.openqa.selenium.devtools.latest.network.model.Response.class);
          when(res.getStatus()).thenReturn(307);
          when(res.getUrl()).thenReturn("https://example.com/null");
          when(resEvent.getResponse()).thenReturn(res);
@@ -2094,7 +2094,7 @@ class UiTestExtensionTest extends BaseUnitUITest {
 
             // …and it must have registered and then removed the ring
             verify(quest).registerRing(eq(DummyService.class), isA(DummyService.class));
-            verify(quest).removeRing(eq(UiServiceFluent.class));
+            verify(quest).removeRing(UiServiceFluent.class);
          }
       }
 
@@ -2104,6 +2104,7 @@ class UiTestExtensionTest extends BaseUnitUITest {
             super(driver);
          }
 
+         @SuppressWarnings("java:S1172") // Reflection requires the two-argument extension constructor signature.
          public DummyService(SmartWebDriver driver, SuperQuest q) {
             super(driver);
          }
@@ -2545,7 +2546,7 @@ class UiTestExtensionTest extends BaseUnitUITest {
 
       @Test
       @DisplayName("handles different class types")
-      void handlesDifferentClassTypes() throws Exception {
+      void handlesDifferentClassTypes() {
          // Test with various class types
          assertDoesNotThrow(() -> {
             getCodeSourceLocationSafeMethod.invoke(null, String.class);

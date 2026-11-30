@@ -132,6 +132,20 @@ class BaseLoginClientTest {
    }
 
    @Test
+   void loginWithMissingUrl_ShouldRejectNullWithoutCachingSession() {
+      when(mockSmartWebDriver.getCurrentUrl()).thenReturn(null);
+      when(mockWait.until(any(ExpectedCondition.class))).thenReturn(true);
+
+      NullPointerException exception = assertThrows(NullPointerException.class,
+            () -> loginClient.login(mockUiService, USERNAME, PASSWORD, true));
+
+      assertEquals("Post-login URL must not be null", exception.getMessage());
+      assertFalse(loginClient.getAuthentication(new LoginKey(USERNAME, PASSWORD, TestLoginClient.class))
+            .isPresent());
+      verify(mockSmartWebDriver, never()).getOriginal();
+   }
+
+   @Test
    void loginWithCache_FirstTime_ShouldPerformAndCacheLogin() {
       WebDriver mockWebDriver = mock(WebDriver.class, withSettings().extraInterfaces(JavascriptExecutor.class));
       JavascriptExecutor jsExecutor = (JavascriptExecutor) mockWebDriver;

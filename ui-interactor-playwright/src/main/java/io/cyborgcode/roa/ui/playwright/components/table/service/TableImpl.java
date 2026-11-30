@@ -34,7 +34,7 @@ public abstract class TableImpl extends TableImplCore<PwElement, PwBy, Page> {
 
    @Override
    protected PwElement getTableContainer(PwBy tableContainerSelector) {
-      return (PwElement) tableContainerSelector.on(driver);
+      return tableContainerSelector.on(driver);
    }
 
    @Override
@@ -96,8 +96,19 @@ public abstract class TableImpl extends TableImplCore<PwElement, PwBy, Page> {
    @Override
    protected TableCellLocatorInfo<PwBy> populateInfoFromAnnotation(Annotation annotation) {
       TableCellLocator tableCellLocator = (TableCellLocator) annotation;
-      return new TableCellLocatorInfo<>(PwBy.css(tableCellLocator.cellSelector()),
-            tableCellLocator.tableSection(), PwBy.css(tableCellLocator.cellTextSelector()),
-            PwBy.css(tableCellLocator.headerCellSelector()));
+      PwBy cellSelector = PwBy.css(tableCellLocator.cellSelector());
+
+      PwBy textSelector = tableCellLocator.cellTextSelector() == null || tableCellLocator.cellTextSelector().isEmpty()
+            ? null
+            : PwBy.css(tableCellLocator.cellTextSelector());
+
+      PwBy headerSelector = PwBy.css(tableCellLocator.headerCellSelector());
+
+      return new TableCellLocatorInfo<>(
+            cellSelector,
+            tableCellLocator.tableSection(),
+            textSelector,
+            headerSelector
+      );
    }
 }
