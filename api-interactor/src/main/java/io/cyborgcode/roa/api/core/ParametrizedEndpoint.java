@@ -108,7 +108,7 @@ public class ParametrizedEndpoint<T extends Enum<T>> implements Endpoint<T> {
       headers().forEach((key, values) -> spec.header(key, String.join(",", values)));
 
       LogApi.info("Prepared RequestSpecification with pathParams: {}, queryParams: {}, headers: {}",
-            pathParams, queryParams, headers());
+            pathParams, queryParams, io.cyborgcode.roa.api.log.SensitiveDataMasker.mask(headers().toString()));
 
       return spec;
    }

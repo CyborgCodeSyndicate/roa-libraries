@@ -56,7 +56,7 @@ public class InputServiceFluent<T extends UiServiceFluent<?>> implements Inserti
     * @return The UI service fluent instance for method chaining.
     */
    public T insert(final InputUiElement element, final String value) {
-      Allure.step("[UI - Input] Insert value '" + value + "' into input element: " + element);
+      Allure.step("[UI - Input] Insert into input element: " + element);
       element.before().accept(driver);
       inputService.insert(element.componentType(), element.locator(), value);
       element.after().accept(driver);

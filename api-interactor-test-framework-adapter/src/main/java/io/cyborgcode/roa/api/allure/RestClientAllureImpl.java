@@ -2,6 +2,7 @@ package io.cyborgcode.roa.api.allure;
 
 import io.cyborgcode.roa.api.client.RestClientImpl;
 import io.qameta.allure.Allure;
+import io.cyborgcode.roa.api.log.SensitiveDataMasker;
 import io.restassured.response.Response;
 import org.springframework.stereotype.Component;
 
@@ -104,7 +105,7 @@ public class RestClientAllureImpl extends RestClientImpl {
          // Safely handle null body
          String body = "";
          if (response.getBody() != null) {
-            body = response.getBody().prettyPrint();
+            body = response.getBody().asPrettyString();
          }
          addAttachmentIfPresent(ATTACHMENT_RESPONSE_BODY, body);
       });
@@ -118,10 +119,11 @@ public class RestClientAllureImpl extends RestClientImpl {
     */
    private void addAttachmentIfPresent(String name, String content) {
       if (content != null && !content.trim().isEmpty()) {
+         content = SensitiveDataMasker.mask(content);
          if (content.length() > MAX_BODY_LENGTH) {
             content = content.substring(0, MAX_BODY_LENGTH) + "... (truncated)";
          }
-         Allure.addAttachment(name, content);
+         Allure.addAttachment(name, SensitiveDataMasker.mask(content));
       }
    }
 
