@@ -1,6 +1,7 @@
 package io.cyborgcode.roa.api.core;
 
 import io.cyborgcode.roa.api.log.LogApi;
+import io.cyborgcode.roa.api.log.SensitiveDataMasker;
 import io.restassured.http.Method;
 import io.restassured.specification.RequestSpecification;
 import java.util.ArrayList;
@@ -108,7 +109,8 @@ public class ParametrizedEndpoint<T extends Enum<T>> implements Endpoint<T> {
       headers().forEach((key, values) -> spec.header(key, String.join(",", values)));
 
       LogApi.info("Prepared RequestSpecification with pathParams: {}, queryParams: {}, headers: {}",
-            pathParams, queryParams, io.cyborgcode.roa.api.log.SensitiveDataMasker.mask(headers().toString()));
+            SensitiveDataMasker.maskParameters(pathParams),
+            SensitiveDataMasker.maskParameters(queryParams), SensitiveDataMasker.maskParameters(headers()));
 
       return spec;
    }

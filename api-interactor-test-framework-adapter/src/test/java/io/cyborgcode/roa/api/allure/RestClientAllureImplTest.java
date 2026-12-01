@@ -35,6 +35,26 @@ import static org.mockito.Mockito.when;
 @MockitoSettings(strictness = Strictness.LENIENT)
 @DisplayName("RestClientAllureImpl Tests")
 class RestClientAllureImplTest {
+   @Test
+   void requestAttachmentsMaskAuthenticationValues() {
+      StringBuilder attachments = new StringBuilder();
+      try (MockedStatic<Allure> allure = mockStatic(Allure.class)) {
+         allure.when(() -> Allure.step(anyString(), any(Allure.ThrowableRunnableVoid.class)))
+               .thenAnswer(call -> {
+                  call.getArgument(1, Allure.ThrowableRunnableVoid.class).run();
+                  return null;
+               });
+         allure.when(() -> Allure.addAttachment(anyString(), anyString()))
+               .thenAnswer(call -> {
+                  attachments.append(call.getArgument(1, String.class));
+                  return null;
+               });
+         new RestClientAllureImpl().printRequest("POST", "https://example.com?token=private-query",
+               "{\"password\":\"private-password\"}", "Authorization: Basic private-header");
+      }
+      org.junit.jupiter.api.Assertions.assertFalse(attachments.toString().contains("private-"));
+      org.junit.jupiter.api.Assertions.assertTrue(attachments.toString().contains("[REDACTED]"));
+   }
 
    private static final String GET_METHOD = "GET";
    private static final String SAMPLE_URL = "https://example.com";
@@ -58,7 +78,7 @@ class RestClientAllureImplTest {
       restClientAllure = new RestClientAllureImpl();
 
       // Setup response mock - keep these minimal, just what's needed
-      when(mockBody.prettyPrint()).thenReturn(SAMPLE_BODY_JSON);
+      when(mockBody.asPrettyString()).thenReturn(SAMPLE_BODY_JSON);
       when(mockResponse.getBody()).thenReturn(mockBody);
       when(mockResponse.getHeaders()).thenReturn(new Headers(Collections.emptyList()));
       when(mockResponse.getStatusCode()).thenReturn(STATUS_CODE);

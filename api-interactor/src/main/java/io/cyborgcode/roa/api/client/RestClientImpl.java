@@ -74,7 +74,7 @@ public class RestClientImpl implements RestClient {
          throw new IllegalArgumentException("RequestSpecification is not of type FilterableRequestSpecification");
       }
 
-      String url = filterableSpec.getURI();
+      String url = SensitiveDataMasker.mask(filterableSpec.getURI());
       String methodName = method.name();
 
       String rawRequestBody = Optional.ofNullable(filterableSpec.getBody()).map(Object::toString).orElse(null);
@@ -113,7 +113,7 @@ public class RestClientImpl implements RestClient {
     * @param headers    The request headers.
     */
    protected void printRequest(final String methodName, final String finalUrl, String body, String headers) {
-      step("Sending request to endpoint {}-{}.", methodName, finalUrl);
+      step("Sending request to endpoint {}-{}.", methodName, SensitiveDataMasker.mask(finalUrl));
       extended("Request body: {}.", body != null ? SensitiveDataMasker.mask(body) : "");
       extended("Request headers: {}.", headers != null ? SensitiveDataMasker.mask(headers) : "");
    }
@@ -129,7 +129,7 @@ public class RestClientImpl implements RestClient {
    protected void printResponse(final String methodName, final String finalUrl, final Response response,
                                 final long duration) {
       step("Response with status: {} received from endpoint: {}-{} in {}ms.",
-            response.getStatusCode(), methodName, finalUrl, duration);
+            response.getStatusCode(), methodName, SensitiveDataMasker.mask(finalUrl), duration);
 
       if (response.body() != null) {
          String bodyStr = SensitiveDataMasker.mask(response.body().asPrettyString());

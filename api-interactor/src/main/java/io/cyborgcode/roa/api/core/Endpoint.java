@@ -4,6 +4,9 @@ import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.http.Method;
 import io.restassured.specification.RequestSpecification;
+import io.cyborgcode.roa.api.log.SensitiveDataMasker;
+import io.restassured.config.LogConfig;
+import io.restassured.config.RestAssuredConfig;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -76,6 +79,8 @@ public interface Endpoint<T extends Enum<T>> {
          .headers(headers());
 
       if (getApiConfig().restAssuredLoggingEnabled()) {
+         spec.config(RestAssuredConfig.config().logConfig(LogConfig.logConfig()
+               .defaultStream(SensitiveDataMasker.output(System.out))));
          switch (getApiConfig().restAssuredLoggingLevel()) {
             case "BASIC" -> spec.log().ifValidationFails();
             case "ALL" -> spec.log().all();

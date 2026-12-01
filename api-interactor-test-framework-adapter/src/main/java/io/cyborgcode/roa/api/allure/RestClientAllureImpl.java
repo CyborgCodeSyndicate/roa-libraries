@@ -40,7 +40,7 @@ public class RestClientAllureImpl extends RestClientImpl {
    protected void printRequest(final String methodName, final String finalUrl, final String body,
                                final String headers) {
       super.printRequest(methodName, finalUrl, body, headers);
-      logRequestDetails(methodName, finalUrl, headers, body);
+      logRequestDetails(methodName, SensitiveDataMasker.mask(finalUrl), headers, body);
    }
 
    /**
@@ -55,7 +55,7 @@ public class RestClientAllureImpl extends RestClientImpl {
    protected void printResponse(final String methodName, final String finalUrl, final Response response,
                                 final long duration) {
       super.printResponse(methodName, finalUrl, response, duration);
-      logResponseDetails(methodName, finalUrl, response, duration);
+      logResponseDetails(methodName, SensitiveDataMasker.mask(finalUrl), response, duration);
    }
 
    /**
@@ -123,7 +123,7 @@ public class RestClientAllureImpl extends RestClientImpl {
          if (content.length() > MAX_BODY_LENGTH) {
             content = content.substring(0, MAX_BODY_LENGTH) + "... (truncated)";
          }
-         Allure.addAttachment(name, SensitiveDataMasker.mask(content));
+         Allure.addAttachment(name, content);
       }
    }
 
