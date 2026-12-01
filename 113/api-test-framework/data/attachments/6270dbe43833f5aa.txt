@@ -1,0 +1,47 @@
+Date=Tue, 01 Dec 2026 22:05:43 GMT
+Content-Type=application/json; charset=utf-8
+Transfer-Encoding=chunked
+Connection=keep-alive
+Access-Control-Allow-Origin=*
+Access-Control-Expose-Headers=Retry-After,X-Request-ID,Link,X-Total-Count,RateLimit-Limit,RateLimit-Remaining,RateLimit-Reset,RateLimit-Policy,X-RateLimit-Limit,X-RateLimit-Remaining,X-RateLimit-Reset
+Cache-Control=public, max-age=30
+Cdn-Cache-Control=no-store
+Cross-Origin-Opener-Policy=same-origin
+Cross-Origin-Resource-Policy=cross-origin
+Etag=W/"5d4-Gr7ggbIoq1nKSIyyyvpVsDnWL9c"
+Link=<https://reqres.in/openapi.json>; rel="service-desc", <https://reqres.in/docs>; rel="service-doc"
+Link=<https://reqres.in/api/users?page=1>; rel="first", <https://reqres.in/api/users?page=1>; rel="prev", <https://reqres.in/api/users?page=2>; rel="last"
+Nel={"report_to":"heroku-nel","response_headers":["Via"],"max_age":3600,"success_fraction":0.01,"failure_fraction":0.1}
+Origin-Agent-Cluster=?1
+Ratelimit-Limit=20
+Ratelimit-Policy=20;w=60
+Ratelimit-Remaining=14
+Ratelimit-Reset=59
+Referrer-Policy=strict-origin-when-cross-origin
+Report-To={"group":"heroku-nel","endpoints":[{"url":"https://nel.heroku.com/reports?s=CqGmnCipur2gwdMVREMK%2Bxr%2Foy9ioh%2FnPyCws8f0t%2F0%3D\u0026sid=c4c9725f-1ab0-44d8-820f-430df2718e11\u0026ts=1796162743"}],"max_age":3600}
+Reporting-Endpoints=heroku-nel="https://nel.heroku.com/reports?s=CqGmnCipur2gwdMVREMK%2Bxr%2Foy9ioh%2FnPyCws8f0t%2F0%3D&sid=c4c9725f-1ab0-44d8-820f-430df2718e11&ts=1796162743"
+Server=cloudflare
+Strict-Transport-Security=max-age=31536000; includeSubDomains
+Via=1.1 heroku-router
+X-Content-Type-Options=nosniff
+X-Dns-Prefetch-Control=off
+X-Download-Options=noopen
+X-Frame-Options=DENY
+X-Permitted-Cross-Domain-Policies=none
+X-Powered-By=ReqRes.in - Deploy backends in 30 seconds
+X-Ratelimit-Limit=250
+X-Ratelimit-Remaining=232
+X-Ratelimit-Reset=1796169600
+X-Reqres-Docs=https://reqres.in
+X-Reqres-Message=This API is powered by ReqRes. Deploy your own backend in 30 seconds!
+X-Reqres-Notice=Using ReqRes at work? A commercial licence covers it, with higher limits for CI -> https://reqres.in/commercial?src=api-notice
+X-Reqres-Templates=https://app.reqres.in/templates
+X-Reqres-Tip=Build with your own data, not fixtures - app.reqres.in/dashboard
+X-Reqres-Upgrade=https://app.reqres.in/upgrade
+X-Request-Id=d553a298-d170-4df6-fc09-8d41650496f6
+X-Robots-Tag=noindex, nofollow
+X-Total-Count=12
+X-Xss-Protection=0
+cf-cache-status=BYPASS
+Content-Encoding=gzip
+CF-RAY=a63565189b0888eb-PIT
