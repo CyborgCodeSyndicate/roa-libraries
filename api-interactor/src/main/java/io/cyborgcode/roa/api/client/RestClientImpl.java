@@ -84,7 +84,8 @@ public class RestClientImpl implements RestClient {
             .map(Object::toString)
             .orElse("");
 
-      printRequest(methodName, url, SensitiveDataMasker.mask(prettyRequestBody), SensitiveDataMasker.mask(requestHeaders));
+      printRequest(methodName, url, SensitiveDataMasker.mask(prettyRequestBody),
+            SensitiveDataMasker.mask(requestHeaders));
 
       long startTime = currentTimeNanos();
 
@@ -142,7 +143,8 @@ public class RestClientImpl implements RestClient {
          extended(LOG_TEMPLATE_RESPONSE_BODY, "");
       }
 
-      extended("Response headers: {}.", response.getHeaders() != null ? SensitiveDataMasker.mask(response.getHeaders().toString()) : "");
+      extended("Response headers: {}.", response.getHeaders() != null
+            ? SensitiveDataMasker.mask(response.getHeaders().toString()) : "");
    }
 
    /**
