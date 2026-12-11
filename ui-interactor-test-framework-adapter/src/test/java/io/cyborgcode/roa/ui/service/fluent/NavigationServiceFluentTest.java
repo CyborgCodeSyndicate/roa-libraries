@@ -1,6 +1,8 @@
 package io.cyborgcode.roa.ui.service.fluent;
 
 import io.cyborgcode.roa.ui.BaseUnitUITest;
+import io.cyborgcode.roa.ui.config.UiConfig;
+import io.cyborgcode.roa.ui.config.UiConfigHolder;
 import io.cyborgcode.roa.ui.selenium.smart.SmartWebDriver;
 import io.cyborgcode.roa.ui.service.fluent.NavigationServiceFluent;
 import io.cyborgcode.roa.ui.service.fluent.UiServiceFluent;
@@ -13,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -26,6 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -74,13 +79,40 @@ class NavigationServiceFluentTest extends BaseUnitUITest {
       // Given
       String url = "https://example.com";
 
-      // When
-      UiServiceFluent<?> result = sut.navigate(url);
+      try (MockedStatic<UiConfigHolder> configHolderMock = mockStatic(UiConfigHolder.class)) {
+         UiConfig uiConfig = mock(UiConfig.class);
+         when(uiConfig.headless()).thenReturn(false);
+         configHolderMock.when(UiConfigHolder::getUiConfig).thenReturn(uiConfig);
 
-      // Then
-      verify(window).maximize();
-      verify(driver).get(url);
-      assertThat(result).isSameAs(uiServiceFluent);
+         // When
+         UiServiceFluent<?> result = sut.navigate(url);
+
+         // Then
+         verify(window).maximize();
+         verify(driver).get(url);
+         assertThat(result).isSameAs(uiServiceFluent);
+      }
+   }
+
+   @Test
+   @DisplayName("navigate in headless mode should call driver.get without maximizing the window")
+   void navigateInHeadlessModeShouldNotMaximizeWindow() {
+      // Given
+      String url = "https://example.com";
+
+      try (MockedStatic<UiConfigHolder> configHolderMock = mockStatic(UiConfigHolder.class)) {
+         UiConfig uiConfig = mock(UiConfig.class);
+         when(uiConfig.headless()).thenReturn(true);
+         configHolderMock.when(UiConfigHolder::getUiConfig).thenReturn(uiConfig);
+
+         // When
+         UiServiceFluent<?> result = sut.navigate(url);
+
+         // Then
+         verify(window, never()).maximize();
+         verify(driver).get(url);
+         assertThat(result).isSameAs(uiServiceFluent);
+      }
    }
 
    @Test

@@ -8,6 +8,8 @@ import org.assertj.core.api.Assertions;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.NoSuchWindowException;
 
+import static io.cyborgcode.roa.ui.config.UiConfigHolder.getUiConfig;
+
 /**
  * A fluent service class for handling navigation-related actions in a web automation framework.
  *
@@ -38,13 +40,18 @@ public class NavigationServiceFluent<T extends UiServiceFluent<?>> {
    /**
     * Navigates to the specified URL and maximizes the browser window.
     *
+    * <p>In headless mode the window is not maximized: the headless screen is smaller than the window size set by the
+    * driver provider, so maximizing would shrink the window.
+    *
     * @param url The URL to navigate to.
     * @return The fluent UI service instance.
     */
    public T navigate(String url) {
       Allure.step("[UI - Navigation] Navigate to the URL and maximize the browser window");
 
-      driver.manage().window().maximize();
+      if (!getUiConfig().headless()) {
+         driver.manage().window().maximize();
+      }
       driver.get(url);
       return uiServiceFluent;
    }
