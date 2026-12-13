@@ -2,6 +2,7 @@ package io.cyborgcode.roa.framework.util;
 
 import io.cyborgcode.roa.framework.annotation.JourneyData;
 import io.qameta.allure.internal.shadowed.jackson.annotation.JsonInclude;
+import io.qameta.allure.internal.shadowed.jackson.core.JsonProcessingException;
 import io.qameta.allure.internal.shadowed.jackson.databind.JsonNode;
 import io.qameta.allure.internal.shadowed.jackson.databind.ObjectMapper;
 import io.qameta.allure.internal.shadowed.jackson.databind.SerializationFeature;
@@ -554,7 +555,7 @@ public final class ObjectFormatter {
          for (String line : jsonLines) {
             sb.append("  ").append(line).append("\n");
          }
-      } catch (Exception e) {
+      } catch (JsonProcessingException | RuntimeException e) {
          sb.append("  Data: ").append(data.toString()).append("\n");
       }
    }
