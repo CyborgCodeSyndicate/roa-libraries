@@ -32,6 +32,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -135,6 +136,43 @@ public class AllureStepHelperTest {
         @Override
         public String testMethod() {
             return "value123";
+        }
+    }
+
+    public interface CredentialsConfig extends PropertyConfig {
+        @Config.Key("site.password")
+        String sitePassword();
+
+        @Config.Key("client.SECRET")
+        String clientSecret();
+
+        @Config.Key("access.token")
+        String accessToken();
+
+        @Config.Key("site.username")
+        String siteUsername();
+    }
+
+    @ConfigSource("credentialsSource")
+    public static class CredentialsConfigImpl implements CredentialsConfig {
+        @Override
+        public String sitePassword() {
+            return "private-password";
+        }
+
+        @Override
+        public String clientSecret() {
+            return "private-secret";
+        }
+
+        @Override
+        public String accessToken() {
+            return "private-token";
+        }
+
+        @Override
+        public String siteUsername() {
+            return "tester";
         }
     }
 
@@ -463,6 +501,40 @@ public class AllureStepHelperTest {
             mockedFiles.verify(() -> Files.createDirectories(resultsDir));
             mockedFiles.verify(() -> Files.newBufferedWriter(environmentFile, StandardCharsets.UTF_8));
         }
+    }
+
+    @Test
+    @DisplayName("Should mask passwords, secrets and tokens in the environment properties file")
+    void shouldMaskSensitiveValuesInEnvironmentPropertiesFile(@TempDir Path resultsDir) throws Exception {
+        System.setProperty("allure.results.directory", resultsDir.toString());
+        try (
+              MockedStatic<ReflectionUtil> mockedReflectionUtil = mockStatic(ReflectionUtil.class);
+              MockedStatic<ConfigCache> mockedConfigCache = mockStatic(ConfigCache.class);
+              MockedStatic<FrameworkConfigHolder> mockedFrameworkConfigHolder = mockStatic(FrameworkConfigHolder.class)
+        ) {
+            mockedReflectionUtil.when(() ->
+                  ReflectionUtil.findImplementationsOfInterface(PropertyConfig.class, "io.cyborgcode.roa")
+            ).thenReturn(List.of(CredentialsConfigImpl.class));
+            mockedConfigCache.when(() -> ConfigCache.getOrCreate(CredentialsConfigImpl.class))
+                  .thenReturn(new CredentialsConfigImpl());
+
+            FrameworkConfig mockConfig = mock(FrameworkConfig.class);
+            when(mockConfig.projectPackages()).thenReturn(new String[]{"io.cyborgcode.project"});
+            mockedFrameworkConfigHolder.when(FrameworkConfigHolder::getFrameworkConfig).thenReturn(mockConfig);
+
+            AllureStepHelper.initializeTestEnvironment();
+        } finally {
+            System.clearProperty("allure.results.directory");
+        }
+
+        List<String> lines = Files.readAllLines(resultsDir.resolve("environment.properties"), StandardCharsets.UTF_8);
+        assertEquals(
+              List.of(
+                    "access.token=[REDACTED] (Source: credentialsSource)",
+                    "client.SECRET=[REDACTED] (Source: credentialsSource)",
+                    "site.password=[REDACTED] (Source: credentialsSource)",
+                    "site.username=tester (Source: credentialsSource)"),
+              lines.stream().sorted().toList());
     }
 
     @Test

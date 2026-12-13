@@ -11,6 +11,8 @@ import java.nio.charset.StandardCharsets;
 /**
  * Masks authentication material in diagnostic copies without changing requests or responses.
  *
+ * <p>The sensitive keys must match the names in {@code SensitiveValues} of the {@code test-framework} module.
+ *
  * @author Cyborg Code Syndicate 💍👨💻
  */
 public final class SensitiveDataMasker {

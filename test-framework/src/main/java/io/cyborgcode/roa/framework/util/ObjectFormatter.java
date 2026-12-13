@@ -2,8 +2,11 @@ package io.cyborgcode.roa.framework.util;
 
 import io.cyborgcode.roa.framework.annotation.JourneyData;
 import io.qameta.allure.internal.shadowed.jackson.annotation.JsonInclude;
+import io.qameta.allure.internal.shadowed.jackson.databind.JsonNode;
 import io.qameta.allure.internal.shadowed.jackson.databind.ObjectMapper;
 import io.qameta.allure.internal.shadowed.jackson.databind.SerializationFeature;
+import io.qameta.allure.internal.shadowed.jackson.databind.node.ObjectNode;
+import io.qameta.allure.internal.shadowed.jackson.databind.node.TextNode;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;
@@ -64,7 +67,7 @@ public final class ObjectFormatter {
 
    /**
     * Formats the fields of the provided object into a string representation.
-    * Uses a set to detect circular references.
+    * Uses a set to detect circular references. Values of sensitive fields are masked.
     *
     * @param obj the object whose fields will be formatted
     * @return a formatted string representing the object's fields
@@ -111,7 +114,8 @@ public final class ObjectFormatter {
                }
             }
             result.append(field.getName()).append(": ")
-                  .append(formatArgumentValue(field.get(obj), visited))
+                  .append(formatArgumentValue(
+                        SensitiveValues.maskIfSensitive(field.getName(), field.get(obj)), visited))
                   .append("\n");
          }
       } catch (IllegalAccessException e) {
@@ -535,14 +539,17 @@ public final class ObjectFormatter {
 
    /**
     * Formats an object as JSON using the configured ObjectMapper and appends it to the provided StringBuilder.
-    * If JSON formatting fails, falls back to calling the object's toString method.
+    * Values of sensitive fields are masked. If JSON formatting fails, falls back to calling the object's
+    * toString method, which is not masked.
     *
     * @param sb   the StringBuilder to append the formatted JSON to
     * @param data the data object to format as JSON
     */
    private static void formatJsonData(StringBuilder sb, Object data) {
       try {
-         String formattedJson = OBJECT_MAPPER.writeValueAsString(data);
+         JsonNode json = OBJECT_MAPPER.valueToTree(data);
+         maskSensitiveFields(json);
+         String formattedJson = OBJECT_MAPPER.writeValueAsString(json);
          String[] jsonLines = formattedJson.split("\n");
          for (String line : jsonLines) {
             sb.append("  ").append(line).append("\n");
@@ -550,6 +557,23 @@ public final class ObjectFormatter {
       } catch (Exception e) {
          sb.append("  Data: ").append(data.toString()).append("\n");
       }
+   }
+
+
+   /**
+    * Masks the values of sensitive fields in a JSON tree, including nested objects and arrays.
+    *
+    * @param json the JSON tree to change
+    */
+   private static void maskSensitiveFields(JsonNode json) {
+      if (json instanceof ObjectNode object) {
+         object.fields().forEachRemaining(field -> {
+            if (!field.getValue().isNull() && SensitiveValues.isSensitive(field.getKey())) {
+               field.setValue(TextNode.valueOf(SensitiveValues.MASK));
+            }
+         });
+      }
+      json.forEach(ObjectFormatter::maskSensitiveFields);
    }
 
 }
