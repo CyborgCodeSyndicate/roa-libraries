@@ -22,9 +22,7 @@ import static io.cyborgcode.roa.api.config.ApiConfigHolder.getApiConfig;
 public final class SensitiveDataMasker {
    private static final String MASK = "[REDACTED]";
    private static final Pattern HEADERS = Pattern.compile(
-         "(?m)^([\\t ]*([\\w.-]+)[\\t ]*:[\\t ]*)[^\\r\\n]*");
-   private static final Pattern FIELDS = Pattern.compile(
-         "(?<![\\w.-])(\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|[\\w.-]+)\\s*([:=])\\s*");
+         "(?m)^([\\t ]*+([\\w.-]++)[\\t ]*+:[\\t ]*+)[^\\r\\n]*+");
    private static final String DEFAULT_NAMES = "password|passwd|secret|token|authorization|cookie";
 
    private SensitiveDataMasker() {
@@ -50,19 +48,52 @@ public final class SensitiveDataMasker {
       }
       headers.appendTail(headerResult);
       String masked = headerResult.toString();
-      Matcher matcher = FIELDS.matcher(masked);
       StringBuilder result = new StringBuilder();
       int copied = 0;
-      while (matcher.find()) {
-         if (!sensitiveKey.matcher(matcher.group(1)).find()) {
+      int index = 0;
+      while (index < masked.length()) {
+         int nameEnd = nameEnd(masked, index);
+         if (nameEnd == index) {
+            index++;
             continue;
          }
-         int end = valueEnd(masked, matcher.end(), "=".equals(matcher.group(2)));
-         result.append(masked, copied, matcher.end()).append('"').append(MASK).append('"');
-         copied = end;
-         matcher.region(copied, masked.length());
+         int separator = skipWhitespace(masked, nameEnd);
+         if (separator == masked.length() || ":=".indexOf(masked.charAt(separator)) < 0) {
+            index = nameEnd;
+            continue;
+         }
+         int valueStart = skipWhitespace(masked, separator + 1);
+         if (sensitiveKey.matcher(masked.substring(index, nameEnd)).find()) {
+            int end = valueEnd(masked, valueStart, masked.charAt(separator) == '=');
+            result.append(masked, copied, valueStart).append('"').append(MASK).append('"');
+            copied = end;
+            index = end;
+         } else {
+            index = valueStart;
+         }
       }
       return result.append(masked, copied, masked.length()).toString();
+   }
+
+   private static int nameEnd(String text, int start) {
+      char first = text.charAt(start);
+      if (first == '"' || first == '\'') {
+         return quotedEnd(text, start);
+      }
+      int end = start;
+      while (end < text.length() && (Character.isLetterOrDigit(text.charAt(end))
+            || "_.-".indexOf(text.charAt(end)) >= 0)) {
+         end++;
+      }
+      return end;
+   }
+
+   private static int skipWhitespace(String text, int start) {
+      int end = start;
+      while (end < text.length() && Character.isWhitespace(text.charAt(end))) {
+         end++;
+      }
+      return end;
    }
 
    private static int valueEnd(String text, int start, boolean formValue) {
@@ -86,11 +117,14 @@ public final class SensitiveDataMasker {
 
    private static int quotedEnd(String text, int start) {
       char quote = text.charAt(start);
-      for (int index = start + 1; index < text.length(); index++) {
+      int index = start + 1;
+      while (index < text.length()) {
          if (text.charAt(index) == '\\') {
-            index++;
+            index += 2;
          } else if (text.charAt(index) == quote) {
             return index + 1;
+         } else {
+            index++;
          }
       }
       return text.length();
@@ -98,14 +132,18 @@ public final class SensitiveDataMasker {
 
    private static int containerEnd(String text, int start) {
       int depth = 0;
-      for (int index = start; index < text.length(); index++) {
+      int index = start;
+      while (index < text.length()) {
          char current = text.charAt(index);
          if (current == '"' || current == '\'') {
-            index = quotedEnd(text, index) - 1;
-         } else if (current == '[' || current == '{') {
-            depth++;
-         } else if ((current == ']' || current == '}') && --depth == 0) {
-            return index + 1;
+            index = quotedEnd(text, index);
+         } else {
+            if (current == '[' || current == '{') {
+               depth++;
+            } else if ((current == ']' || current == '}') && --depth == 0) {
+               return index + 1;
+            }
+            index++;
          }
       }
       return text.length();
