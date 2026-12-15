@@ -1162,6 +1162,8 @@ class UiTestExtensionTest extends BaseUnitUITest {
          when(proxy.getOriginal()).thenReturn(chromeDriver);
          when(chromeDriver.getDevTools()).thenReturn(devTools);
 
+         when(chromeDriver.getWindowHandle()).thenReturn("window-1");
+
          when(quest.getStorage()).thenReturn(rootStorage);
          when(rootStorage.sub(UI)).thenReturn(uiStorage);
       }
@@ -1232,6 +1234,7 @@ class UiTestExtensionTest extends BaseUnitUITest {
          assertTrue(stored instanceof CopyOnWriteArrayList, "list must be safe to read while events arrive");
          assertTrue(stored.isEmpty());
          assertTrue(sentCommands().contains("Network.enable"));
+         verify(devTools).createSessionIfThereIsNotOne("window-1");
          assertFalse(sentCommands().stream().anyMatch(command -> command.startsWith("Fetch.")));
       }
 

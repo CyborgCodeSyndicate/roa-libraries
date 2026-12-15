@@ -194,7 +194,7 @@ public class UiTestExtension implements BeforeTestExecutionCallback, AfterTestEx
       WebDriver driver = unwrapDriver(artifact.getOriginal());
       if (driver instanceof ChromeDriver chromeDriver) {
          DevTools chromeDevTools = chromeDriver.getDevTools();
-         chromeDevTools.createSession();
+         chromeDevTools.createSessionIfThereIsNotOne(chromeDriver.getWindowHandle());
          chromeDevTools.send(Network.enable(Optional.empty(), Optional.empty(), Optional.empty(),
             Optional.empty(), Optional.empty()));
 
