@@ -65,10 +65,9 @@ import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.devtools.DevTools;
 import org.openqa.selenium.devtools.Command;
-import org.openqa.selenium.devtools.v158.fetch.Fetch;
-import org.openqa.selenium.devtools.v158.fetch.model.RequestPattern;
-import org.openqa.selenium.devtools.v158.fetch.model.RequestPaused;
-import org.openqa.selenium.devtools.v158.fetch.model.RequestStage;
+import org.openqa.selenium.devtools.v158.network.Network;
+import org.openqa.selenium.devtools.v158.network.model.LoadingFailed;
+import org.openqa.selenium.devtools.v158.network.model.LoadingFinished;
 import org.openqa.selenium.devtools.v158.network.model.Request;
 import org.openqa.selenium.devtools.v158.network.model.RequestId;
 import org.openqa.selenium.devtools.v158.network.model.RequestWillBeSent;
@@ -1140,7 +1139,8 @@ class UiTestExtensionTest extends BaseUnitUITest {
       private List<ApiResponse> stored;
       private Consumer<RequestWillBeSent> onRequest;
       private Consumer<ResponseReceived> onResponse;
-      private Consumer<RequestPaused> onPaused;
+      private Consumer<LoadingFinished> onFinished;
+      private Consumer<LoadingFailed> onFailed;
 
       @BeforeEach
       void setUp() throws Exception {
@@ -1175,10 +1175,11 @@ class UiTestExtensionTest extends BaseUnitUITest {
          stored = listCaptor.getValue();
 
          ArgumentCaptor<Consumer<?>> listeners = ArgumentCaptor.forClass((Class) Consumer.class);
-         verify(devTools, times(3)).addListener(any(), listeners.capture());
+         verify(devTools, times(4)).addListener(any(), listeners.capture());
          onRequest = (Consumer<RequestWillBeSent>) listeners.getAllValues().get(0);
          onResponse = (Consumer<ResponseReceived>) listeners.getAllValues().get(1);
-         onPaused = (Consumer<RequestPaused>) listeners.getAllValues().get(2);
+         onFinished = (Consumer<LoadingFinished>) listeners.getAllValues().get(2);
+         onFailed = (Consumer<LoadingFailed>) listeners.getAllValues().get(3);
       }
 
       @SuppressWarnings({"unchecked", "rawtypes"})
@@ -1205,41 +1206,42 @@ class UiTestExtensionTest extends BaseUnitUITest {
          onResponse.accept(responseEvent);
       }
 
-      private void paused(String method, String url, int status) {
-         var event = mock(RequestPaused.class);
-         var request = mock(Request.class);
-         when(request.getMethod()).thenReturn(method);
-         when(request.getUrl()).thenReturn(url);
-         when(event.getRequest()).thenReturn(request);
-         when(event.getRequestId()).thenReturn(mock());
-         when(event.getResponseStatusCode()).thenReturn(Optional.of(status));
-         onPaused.accept(event);
+      private void finished(String id) {
+         var event = mock(LoadingFinished.class);
+         when(event.getRequestId()).thenReturn(new RequestId(id));
+         onFinished.accept(event);
+      }
+
+      private void completed(String method, String url, int status) {
+         networkResponse("completed", method, url, status);
+         finished("completed");
       }
 
       private void bodyIs(String body, boolean base64) {
-         var bodyResponse = mock(Fetch.GetResponseBodyResponse.class);
+         var bodyResponse = mock(Network.GetResponseBodyResponse.class);
          when(bodyResponse.getBody()).thenReturn(body);
          when(bodyResponse.getBase64Encoded()).thenReturn(base64);
          when(devTools.send(any())).thenReturn(bodyResponse);
       }
 
       @Test
-      @DisplayName("stores one thread-safe list once and enables Fetch interception")
-      void storesListOnceAndEnablesFetch() throws Exception {
+      @DisplayName("observes Network without changing Fetch used for HTTP authentication")
+      void storesListOnceWithoutChangingFetch() throws Exception {
          intercept("foo");
 
          assertTrue(stored instanceof CopyOnWriteArrayList, "list must be safe to read while events arrive");
          assertTrue(stored.isEmpty());
-         assertTrue(sentCommands().contains("Fetch.enable"));
+         assertTrue(sentCommands().contains("Network.enable"));
+         assertFalse(sentCommands().stream().anyMatch(command -> command.startsWith("Fetch.")));
       }
 
       @Test
-      @DisplayName("paused matching response → body read, request continued, response stored")
-      void pausedResponseStoredWithBody() throws Exception {
+      @DisplayName("completed matching response → body read and response stored")
+      void completedResponseStoredWithBody() throws Exception {
          intercept("foo");
          bodyIs("{\"data\":1}", false);
 
-         paused("POST", "https://example.com/foo", 200);
+         completed("POST", "https://example.com/foo", 200);
 
          assertEquals(1, stored.size());
          ApiResponse r = stored.get(0);
@@ -1247,7 +1249,7 @@ class UiTestExtensionTest extends BaseUnitUITest {
          assertEquals(200, r.getStatus());
          assertEquals("https://example.com/foo", r.getUrl());
          assertEquals("{\"data\":1}", r.getBody());
-         assertTrue(sentCommands().contains("Fetch.continueRequest"), "the paused request must be continued");
+         assertTrue(sentCommands().contains("Network.getResponseBody"));
       }
 
       @Test
@@ -1256,22 +1258,22 @@ class UiTestExtensionTest extends BaseUnitUITest {
          intercept("foo");
          bodyIs(Base64.getEncoder().encodeToString("{\"id\":7}".getBytes(StandardCharsets.UTF_8)), true);
 
-         paused("GET", "https://example.com/foo", 200);
+         completed("GET", "https://example.com/foo", 200);
 
          assertEquals("{\"id\":7}", stored.get(0).getBody());
       }
 
       @Test
-      @DisplayName("exception fetching body → error stored and request still continued")
+      @DisplayName("exception fetching body → error stored without pausing browser traffic")
       void exceptionFetchingBody() throws Exception {
          intercept("foo");
          when(devTools.send(any())).thenThrow(new RuntimeException("boom!"));
 
-         paused("DELETE", "https://error/foo", 500);
+         completed("DELETE", "https://error/foo", 500);
 
          assertEquals(1, stored.size(), "should have recorded exactly one ApiResponse");
          assertEquals("Error retrieving response body: boom!", stored.get(0).getBody());
-         assertTrue(sentCommands().contains("Fetch.continueRequest"), "the paused request must be continued");
+         assertFalse(sentCommands().stream().anyMatch(command -> command.startsWith("Fetch.")));
       }
 
       @Test
@@ -1280,7 +1282,7 @@ class UiTestExtensionTest extends BaseUnitUITest {
          intercept("example");
          bodyIs(null, false);
 
-         paused("HEAD", "https://example.com/null", 307);
+         completed("HEAD", "https://example.com/null", 307);
 
          assertEquals(1, stored.size());
          assertNull(stored.get(0).getBody(), "body should be recorded as null when getBody() returns null");
@@ -1302,27 +1304,30 @@ class UiTestExtensionTest extends BaseUnitUITest {
       }
 
       @Test
-      @DisplayName("matching URL seen by Network → not stored twice")
-      void matchingUrlNotStoredByNetwork() throws Exception {
+      @DisplayName("matching URL is stored once only after its body is available")
+      void matchingUrlStoredAfterLoadingFinished() throws Exception {
          intercept("foo");
+         bodyIs("{\"id\":7}", false);
 
          networkResponse("y", "POST", "https://example.com/foo", 201);
 
-         assertTrue(stored.isEmpty(), "matching responses are recorded by the Fetch listener only");
+         assertTrue(stored.isEmpty(), "the response body is not available until loading finishes");
+         finished("y");
+         finished("y");
+         assertEquals(1, stored.size());
+         assertEquals("{\"id\":7}", stored.get(0).getBody());
       }
 
       @Test
-      @DisplayName("URL wildcards are escaped in the Fetch patterns")
-      @SuppressWarnings("unchecked")
-      void patternsEscapeWildcards() throws Exception {
-         Method patterns = UiTestExtension.class.getDeclaredMethod("responseStagePatterns", String[].class);
-         patterns.setAccessible(true);
-
-         List<RequestPattern> result =
-            (List<RequestPattern>) patterns.invoke(null, (Object) new String[] {"/api/items?limit=*"});
-
-         assertEquals(Optional.of("*/api/items\\?limit=\\**"), result.get(0).getUrlPattern());
-         assertEquals(Optional.of(RequestStage.RESPONSE), result.get(0).getRequestStage());
+      @DisplayName("failed loading removes the incomplete response")
+      void failedLoadingRemovesPendingResponse() throws Exception {
+         intercept("foo");
+         networkResponse("failed", "GET", "https://example.com/foo", 200);
+         var event = mock(LoadingFailed.class);
+         when(event.getRequestId()).thenReturn(new RequestId("failed"));
+         onFailed.accept(event);
+         finished("failed");
+         assertTrue(stored.isEmpty());
       }
    }
 

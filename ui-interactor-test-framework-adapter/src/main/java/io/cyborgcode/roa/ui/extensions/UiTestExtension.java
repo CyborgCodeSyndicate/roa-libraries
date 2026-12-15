@@ -53,11 +53,8 @@ import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.devtools.DevTools;
-import org.openqa.selenium.devtools.v158.fetch.Fetch;
-import org.openqa.selenium.devtools.v158.fetch.model.RequestId;
-import org.openqa.selenium.devtools.v158.fetch.model.RequestPattern;
-import org.openqa.selenium.devtools.v158.fetch.model.RequestStage;
 import org.openqa.selenium.devtools.v158.network.Network;
+import org.openqa.selenium.devtools.v158.network.model.RequestId;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -205,6 +202,7 @@ public class UiTestExtension implements BeforeTestExecutionCallback, AfterTestEx
          quest.getStorage().sub(UI).put(RESPONSES, responses);
 
          Map<String, String> requestMethodMap = new ConcurrentHashMap<>();
+         Map<String, ApiResponse> pendingResponses = new ConcurrentHashMap<>();
 
          chromeDevTools.addListener(Network.requestWillBeSent(),
             event -> requestMethodMap.put(event.getRequestId().toString(), event.getRequest().getMethod()));
@@ -212,23 +210,26 @@ public class UiTestExtension implements BeforeTestExecutionCallback, AfterTestEx
          chromeDevTools.addListener(Network.responseReceived(), entry -> {
             String url = entry.getResponse().getUrl();
             String method = requestMethodMap.remove(entry.getRequestId().toString());
-            if (!checkUrl(urlsForIntercepting, url)) {
-               addResponse(responses, new ApiResponse(url, method, entry.getResponse().getStatus()));
+            ApiResponse response = new ApiResponse(url, method, entry.getResponse().getStatus());
+            if (checkUrl(urlsForIntercepting, url)) {
+               pendingResponses.put(entry.getRequestId().toString(), response);
+            } else {
+               addResponse(responses, response);
             }
          });
 
-         chromeDevTools.addListener(Fetch.requestPaused(), paused -> {
-            ApiResponse response = new ApiResponse(paused.getRequest().getUrl(), paused.getRequest().getMethod(),
-               paused.getResponseStatusCode().orElse(0));
-            try {
-               response.setBody(readPausedResponseBody(chromeDevTools, paused.getRequestId()));
-            } finally {
-               continuePausedRequest(chromeDevTools, paused.getRequestId());
+         // Observe completed responses without changing Fetch interception owned by HTTP authentication.
+         chromeDevTools.addListener(Network.loadingFinished(), finished -> {
+            ApiResponse response = pendingResponses.remove(finished.getRequestId().toString());
+            if (response != null) {
+               response.setBody(readResponseBody(chromeDevTools, finished.getRequestId()));
+               addResponse(responses, response);
             }
-            addResponse(responses, response);
          });
-         chromeDevTools.send(Fetch.enable(Optional.of(responseStagePatterns(urlsForIntercepting)),
-            Optional.of(false)));
+         chromeDevTools.addListener(Network.loadingFailed(), failed -> {
+            pendingResponses.remove(failed.getRequestId().toString());
+            requestMethodMap.remove(failed.getRequestId().toString());
+         });
       } else {
          throw new IllegalArgumentException("Intercepting Backend Requests is only acceptable with Chrome browser");
       }
@@ -274,40 +275,16 @@ public class UiTestExtension implements BeforeTestExecutionCallback, AfterTestEx
    }
 
 
-   private static List<RequestPattern> responseStagePatterns(String[] urlsForIntercepting) {
-      return Arrays.stream(urlsForIntercepting)
-         .map(url -> new RequestPattern(Optional.of("*" + escapeFetchWildcards(url) + "*"), Optional.empty(),
-            Optional.of(RequestStage.RESPONSE)))
-         .toList();
-   }
-
-
-   private static String escapeFetchWildcards(String text) {
-      return text.replace("\\", "\\\\").replace("*", "\\*").replace("?", "\\?");
-   }
-
-
-   private static String readPausedResponseBody(DevTools devTools,
+   private static String readResponseBody(DevTools devTools,
                                                 RequestId requestId) {
       try {
-         Fetch.GetResponseBodyResponse body = devTools.send(Fetch.getResponseBody(requestId));
+         Network.GetResponseBodyResponse body = devTools.send(Network.getResponseBody(requestId));
          if (body.getBody() != null && Boolean.TRUE.equals(body.getBase64Encoded())) {
             return new String(Base64.getDecoder().decode(body.getBody()), StandardCharsets.UTF_8);
          }
          return body.getBody();
       } catch (Exception e) {
          return "Error retrieving response body: " + e.getMessage();
-      }
-   }
-
-
-   private static void continuePausedRequest(DevTools devTools,
-                                             RequestId requestId) {
-      try {
-         devTools.send(Fetch.continueRequest(requestId, Optional.empty(), Optional.empty(), Optional.empty(),
-            Optional.empty(), Optional.empty()));
-      } catch (Exception e) {
-         LogUi.warn("Could not continue intercepted request {}: {}", requestId, e.getMessage());
       }
    }
 
