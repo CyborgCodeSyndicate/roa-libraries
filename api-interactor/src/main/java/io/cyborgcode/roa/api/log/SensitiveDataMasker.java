@@ -22,7 +22,9 @@ import static io.cyborgcode.roa.api.config.ApiConfigHolder.getApiConfig;
 public final class SensitiveDataMasker {
    private static final String MASK = "[REDACTED]";
    private static final Pattern HEADERS = Pattern.compile(
-         "(?im)((?:authorization|proxy-authorization|cookie|set-cookie)\\s*[:=]\\s*)[^\\r\\n]*");
+         "(?m)^([\\t ]*([\\w.-]+)[\\t ]*:[\\t ]*)[^\\r\\n]*");
+   private static final Pattern FIELDS = Pattern.compile(
+         "(?<![\\w.-])(\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|[\\w.-]+)\\s*([:=])\\s*");
    private static final String DEFAULT_NAMES = "password|passwd|secret|token|authorization|cookie";
 
    private SensitiveDataMasker() {
@@ -38,23 +40,27 @@ public final class SensitiveDataMasker {
       if (content == null) {
          return null;
       }
-      String masked = HEADERS.matcher(content).replaceAll("$1" + MASK);
-      String names = sensitiveNames();
-      Pattern headers = Pattern.compile("(?im)^([\\t ]*[\\w.-]*(?:" + names
-            + ")[\\w.-]*[\\t ]*:[\\t ]*)[^\\r\\n]*");
-      masked = headers.matcher(masked).replaceAll("$1" + MASK);
-      Pattern fields = Pattern.compile("(?i)([\"']?[\\w.-]*(?:" + names
-            + ")[\\w.-]*[\"']?\\s*([:=])\\s*)");
-      Matcher matcher = fields.matcher(masked);
+      Pattern sensitiveKey = Pattern.compile("(?i)" + sensitiveNames());
+      Matcher headers = HEADERS.matcher(content);
+      StringBuilder headerResult = new StringBuilder();
+      while (headers.find()) {
+         if (sensitiveKey.matcher(headers.group(2)).find()) {
+            headers.appendReplacement(headerResult, Matcher.quoteReplacement(headers.group(1) + MASK));
+         }
+      }
+      headers.appendTail(headerResult);
+      String masked = headerResult.toString();
+      Matcher matcher = FIELDS.matcher(masked);
       StringBuilder result = new StringBuilder();
       int copied = 0;
       while (matcher.find()) {
-         if (matcher.start() < copied) {
+         if (!sensitiveKey.matcher(matcher.group(1)).find()) {
             continue;
          }
          int end = valueEnd(masked, matcher.end(), "=".equals(matcher.group(2)));
          result.append(masked, copied, matcher.end()).append('"').append(MASK).append('"');
          copied = end;
+         matcher.region(copied, masked.length());
       }
       return result.append(masked, copied, masked.length()).toString();
    }
@@ -152,15 +158,32 @@ public final class SensitiveDataMasker {
 
    private static PrintStream maskedOutput(Consumer<String> target) {
       OutputStream output = new ByteArrayOutputStream() {
+         private String emitted = "";
+         private boolean stopped;
+
          @Override
          public synchronized void flush() {
-            target.accept(mask(toString(StandardCharsets.UTF_8)));
-            reset();
+            if (stopped) {
+               return;
+            }
+            String masked = mask(toString(StandardCharsets.UTF_8));
+            if (!masked.startsWith(emitted)) {
+               // Do not report an uncertain continuation (for example, incomplete raw UTF-8).
+               stopped = true;
+               target.accept(MASK);
+               return;
+            }
+            if (masked.length() > emitted.length()) {
+               target.accept(masked.substring(emitted.length()));
+            }
+            emitted = masked;
          }
 
          @Override
-         public void close() {
+         public synchronized void close() {
             flush();
+            reset();
+            emitted = "";
          }
       };
       return new PrintStream(output, true, StandardCharsets.UTF_8);

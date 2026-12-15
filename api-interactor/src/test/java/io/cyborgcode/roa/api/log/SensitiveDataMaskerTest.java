@@ -15,6 +15,25 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SensitiveDataMaskerTest {
    @Test
+   void preservesMaskingContextAcrossLargeAndSplitDiagnosticWrites() {
+      java.io.ByteArrayOutputStream captured = new java.io.ByteArrayOutputStream();
+      String secret = "private-".repeat(3000);
+      try (java.io.PrintStream output = SensitiveDataMasker.output(new java.io.PrintStream(captured))) {
+         output.println("{\"password\":\"" + secret + "\",\"name\":\"visible\"}");
+         output.print("password=");
+         output.flush();
+         output.print("first,second");
+         output.flush();
+         output.println("&name=ordinary");
+      }
+      String reported = captured.toString(java.nio.charset.StandardCharsets.UTF_8);
+      assertFalse(reported.contains("private-"));
+      assertFalse(reported.contains("first"));
+      assertFalse(reported.contains("second"));
+      assertTrue(reported.contains("visible"));
+      assertTrue(reported.contains("ordinary"));
+   }
+   @Test
    void routesMaskedDiagnosticsThroughTheFrameworkLogger() {
       try (MockedStatic<LogApi> logger = mockStatic(LogApi.class);
            java.io.PrintStream output = SensitiveDataMasker.loggerOutput()) {
