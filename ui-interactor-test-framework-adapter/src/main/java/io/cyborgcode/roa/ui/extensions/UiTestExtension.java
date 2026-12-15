@@ -39,6 +39,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
@@ -202,7 +203,7 @@ public class UiTestExtension implements BeforeTestExecutionCallback, AfterTestEx
          quest.getStorage().sub(UI).put(RESPONSES, responses);
 
          Map<String, String> requestMethodMap = new ConcurrentHashMap<>();
-         Map<String, ApiResponse> pendingResponses = new ConcurrentHashMap<>();
+         Map<String, CompletableFuture<ApiResponse>> pendingResponses = new ConcurrentHashMap<>();
 
          chromeDevTools.addListener(Network.requestWillBeSent(),
             event -> requestMethodMap.put(event.getRequestId().toString(), event.getRequest().getMethod()));
@@ -211,23 +212,31 @@ public class UiTestExtension implements BeforeTestExecutionCallback, AfterTestEx
             String url = entry.getResponse().getUrl();
             String method = requestMethodMap.remove(entry.getRequestId().toString());
             ApiResponse response = new ApiResponse(url, method, entry.getResponse().getStatus());
-            if (checkUrl(urlsForIntercepting, url)) {
-               pendingResponses.put(entry.getRequestId().toString(), response);
-            } else {
+            if (!checkUrl(urlsForIntercepting, url)) {
                addResponse(responses, response);
             }
+            pendingResponses.computeIfAbsent(entry.getRequestId().toString(), key -> new CompletableFuture<>())
+               .complete(response);
          });
 
          // Observe completed responses without changing Fetch interception owned by HTTP authentication.
          chromeDevTools.addListener(Network.loadingFinished(), finished -> {
-            ApiResponse response = pendingResponses.remove(finished.getRequestId().toString());
-            if (response != null) {
-               response.setBody(readResponseBody(chromeDevTools, finished.getRequestId()));
-               addResponse(responses, response);
-            }
+            String requestId = finished.getRequestId().toString();
+            CompletableFuture<ApiResponse> headers =
+               pendingResponses.computeIfAbsent(requestId, key -> new CompletableFuture<>());
+            headers.thenAccept(response -> {
+               pendingResponses.remove(requestId, headers);
+               if (checkUrl(urlsForIntercepting, response.getUrl())) {
+                  response.setBody(readResponseBody(chromeDevTools, finished.getRequestId()));
+                  addResponse(responses, response);
+               }
+            });
          });
          chromeDevTools.addListener(Network.loadingFailed(), failed -> {
-            pendingResponses.remove(failed.getRequestId().toString());
+            CompletableFuture<ApiResponse> headers = pendingResponses.remove(failed.getRequestId().toString());
+            if (headers != null) {
+               headers.cancel(false);
+            }
             requestMethodMap.remove(failed.getRequestId().toString());
          });
       } else {
@@ -311,6 +320,9 @@ public class UiTestExtension implements BeforeTestExecutionCallback, AfterTestEx
     */
    @Override
    public void afterTestExecution(ExtensionContext context) {
+      if (context.getStore(ExtensionContext.Namespace.GLOBAL).get(StoreKeys.QUEST) == null) {
+         return;
+      }
       ApplicationContext appCtx = SpringExtension.getApplicationContext(context);
       DecoratorsFactory decoratorsFactory = appCtx.getBean(DecoratorsFactory.class);
       SmartWebDriver smartWebDriver = getSmartWebDriver(decoratorsFactory, context);
@@ -343,6 +355,10 @@ public class UiTestExtension implements BeforeTestExecutionCallback, AfterTestEx
    public void handleTestExecutionException(ExtensionContext context, Throwable throwable) throws Throwable {
       LogUi.error("Unhandled exception during UI test execution ({}).",
          context.getDisplayName(), throwable);
+
+      if (context.getStore(ExtensionContext.Namespace.GLOBAL).get(StoreKeys.QUEST) == null) {
+         throw throwable;
+      }
 
       ApplicationContext appCtx = SpringExtension.getApplicationContext(context);
       DecoratorsFactory decoratorsFactory = appCtx.getBean(DecoratorsFactory.class);

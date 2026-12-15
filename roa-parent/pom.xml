@@ -82,7 +82,7 @@
 
         <maven-compiler-plugin.version>3.14.1</maven-compiler-plugin.version>
         <maven-surefire-plugin.version>3.5.4</maven-surefire-plugin.version>
-        <parent-pom.version>0.0.0-SNAPSHOT-e64fb21-49530828616</parent-pom.version>
+        <parent-pom.version>0.0.0-SNAPSHOT-4310192-49552954704</parent-pom.version>
 
         <logFileName>roa.log</logFileName>
         <log4j2.scriptEnableLanguages>javascript</log4j2.scriptEnableLanguages>

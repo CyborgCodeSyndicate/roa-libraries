@@ -111,6 +111,28 @@ import static org.mockito.Mockito.withSettings;
 
 class UiTestExtensionTest extends BaseUnitUITest {
 
+   @Test
+   @DisplayName("startup failure remains the original error when Quest creation failed")
+   void startupFailurePreservesOriginalCause() {
+      ExtensionContext context = mock(ExtensionContext.class);
+      ExtensionContext.Store store = mock(ExtensionContext.Store.class);
+      when(context.getStore(ExtensionContext.Namespace.GLOBAL)).thenReturn(store);
+      IllegalStateException startupFailure = new IllegalStateException("Driver initialization failed");
+
+      assertSame(startupFailure, assertThrows(IllegalStateException.class,
+         () -> new UiTestExtension().handleTestExecutionException(context, startupFailure)));
+   }
+
+   @Test
+   @DisplayName("teardown does not replace a failure before Quest creation")
+   void teardownBeforeQuestCreationDoesNotFail() {
+      ExtensionContext context = mock(ExtensionContext.class);
+      ExtensionContext.Store store = mock(ExtensionContext.Store.class);
+      when(context.getStore(ExtensionContext.Namespace.GLOBAL)).thenReturn(store);
+
+      assertDoesNotThrow(() -> new UiTestExtension().afterTestExecution(context));
+   }
+
    private UiTestExtension extension;
 
    @BeforeEach
@@ -1253,6 +1275,33 @@ class UiTestExtensionTest extends BaseUnitUITest {
          assertEquals("https://example.com/foo", r.getUrl());
          assertEquals("{\"data\":1}", r.getBody());
          assertTrue(sentCommands().contains("Network.getResponseBody"));
+      }
+
+      @Test
+      @DisplayName("completion processed before headers still captures the matching response body")
+      void completionBeforeHeadersStoredWithBody() throws Exception {
+         intercept("foo");
+         bodyIs("{\"id\":7}", false);
+
+         finished("reordered");
+         networkResponse("reordered", "GET", "https://example.com/foo", 200);
+
+         assertEquals(1, stored.size());
+         assertEquals(200, stored.get(0).getStatus());
+         assertEquals("{\"id\":7}", stored.get(0).getBody());
+      }
+
+      @Test
+      @DisplayName("completion processed before unrelated headers does not read an unrequested body")
+      void unrelatedCompletionBeforeHeadersStoredWithoutBody() throws Exception {
+         intercept("foo");
+
+         finished("unrelated");
+         networkResponse("unrelated", "GET", "https://example.com/other", 200);
+
+         assertEquals(1, stored.size());
+         assertNull(stored.get(0).getBody());
+         assertFalse(sentCommands().contains("Network.getResponseBody"));
       }
 
       @Test
