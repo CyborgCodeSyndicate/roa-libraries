@@ -67,4 +67,22 @@ jobs:
           run_id=$(jq -er '.workflow_run_id | select(type == "number")' <<< "$response")
           run_url=$(jq -er '.html_url' <<< "$response")
           echo "### [Playground validation: $ROA_VERSION]($run_url)" >> "$GITHUB_STEP_SUMMARY"
-          gh run watch "$run_id" --repo "$repository" --interval 20 --exit-status
+          for attempt in {1..120}; do
+            if details=$(gh api "repos/$repository/actions/runs/$run_id" 2>/dev/null); then
+              status=$(jq -r '.status' <<< "$details")
+              echo "Playground run $run_id: $status"
+              if [[ "$status" == completed ]]; then
+                conclusion=$(jq -r '.conclusion' <<< "$details")
+                if [[ "$conclusion" == success ]]; then
+                  exit 0
+                fi
+                echo "::error::Playground validation concluded with $conclusion. See $run_url"
+                exit 1
+              fi
+            else
+              echo "Waiting for dispatched run $run_id to become visible."
+            fi
+            sleep 15
+          done
+          echo "::error::Timed out waiting for Playground validation. See $run_url"
+          exit 1
