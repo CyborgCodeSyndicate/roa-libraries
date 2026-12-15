@@ -15,6 +15,29 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SensitiveDataMaskerTest {
    @Test
+   void routesMaskedDiagnosticsThroughTheFrameworkLogger() {
+      try (MockedStatic<LogApi> logger = mockStatic(LogApi.class);
+           java.io.PrintStream output = SensitiveDataMasker.loggerOutput()) {
+         output.print("password=private-value&name=visible");
+         output.flush();
+         logger.verify(() -> LogApi.info("{}", "password=\"[REDACTED]\"&name=visible"));
+      }
+   }
+   @Test
+   void masksCompleteFormValuesAndJsonContainers() {
+      assertEquals("https://example.test/?password=\"[REDACTED]\"&name=visible",
+            SensitiveDataMasker.mask("https://example.test/?password=first,second;third&name=visible"));
+      assertEquals("{\"tokens\":\"[REDACTED]\",\"name\":\"visible\"}",
+            SensitiveDataMasker.mask("{\"tokens\":[\"first\",\"second\"],\"name\":\"visible\"}"));
+      assertEquals("{\"secret\":\"[REDACTED]\",\"name\":\"visible\"}",
+            SensitiveDataMasker.mask("{\"secret\":{\"nested\":[\"first\",{\"value\":\"second\"}]},\"name\":\"visible\"}"));
+      assertFalse(SensitiveDataMasker.mask("Body:\n{\"tokens\":[\"first,}\\\"\",\"second\"]}").contains("second"));
+      assertFalse(SensitiveDataMasker.mask("{\"secret\":[\"unterminated").contains("unterminated"));
+      assertEquals("password=\"[REDACTED]\"", SensitiveDataMasker.mask("password="));
+      assertEquals("password=\"[REDACTED]\"&name=visible",
+            SensitiveDataMasker.mask("password=\"first\",second&name=visible"));
+   }
+   @Test
    void consumerConfigurationExtendsJsonFormHeaderAndParameterMasking() {
       ApiConfig config = ConfigFactory.create(ApiConfig.class,
             Map.of("reporting.sensitive.keys", "nationalId, account.id, x-api-key"));

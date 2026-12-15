@@ -80,7 +80,7 @@ public interface Endpoint<T extends Enum<T>> {
 
       if (getApiConfig().restAssuredLoggingEnabled()) {
          spec.config(RestAssuredConfig.config().logConfig(LogConfig.logConfig()
-               .defaultStream(SensitiveDataMasker.output(System.out))));
+               .defaultStream(SensitiveDataMasker.loggerOutput())));
          switch (getApiConfig().restAssuredLoggingLevel()) {
             case "BASIC" -> spec.log().ifValidationFails();
             case "ALL" -> spec.log().all();

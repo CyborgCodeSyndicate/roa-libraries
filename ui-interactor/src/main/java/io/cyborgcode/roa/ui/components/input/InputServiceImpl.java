@@ -370,8 +370,8 @@ public class InputServiceImpl extends AbstractComponentService<InputComponentTyp
          throw new IllegalArgumentException("Component type needs to be from: InputComponentType.");
       }
       LogUi.step("Inserting value into component of type: '{}' using locator.", componentType.getType().name());
-      if (values[0] instanceof SensitiveData) {
-         insertSensitive((InputComponentType) componentType, locator, (SensitiveData) values[0]);
+      if (values[0] instanceof SensitiveData sensitiveData) {
+         insertSensitive((InputComponentType) componentType, locator, sensitiveData);
       } else {
          insert((InputComponentType) componentType, locator, (String) values[0]);
       }

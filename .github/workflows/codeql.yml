@@ -26,7 +26,7 @@ jobs:
         uses: CyborgCodeSyndicate/utilities/pipelines/shared/setup-maven@main
         with:
           java_version: 17
-          server_ids: github-roa-libraries
+          server_ids: github-roa-libraries,github-roa-plugins,github-pandora
           github_packages_user: ${{ secrets.GH_PACKAGES_USER }}
           github_packages_token: ${{ secrets.GH_PACKAGES_PAT }}
 

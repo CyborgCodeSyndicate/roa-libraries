@@ -489,7 +489,13 @@ public class UiTestExtension implements BeforeTestExecutionCallback, AfterTestEx
 
    private static SmartWebDriver getSmartWebDriver(DecoratorsFactory decoratorsFactory, ExtensionContext context) {
       Quest quest = (Quest) context.getStore(ExtensionContext.Namespace.GLOBAL).get(StoreKeys.QUEST);
+      if (quest == null) {
+         throw new UiInteractionException("UI Quest is unavailable");
+      }
       SuperQuest superQuest = decoratorsFactory.decorate(quest, SuperQuest.class);
+      if (superQuest == null) {
+         throw new UiInteractionException("UI Quest decoration is unavailable");
+      }
       return superQuest.artifact(UiServiceFluent.class, SmartWebDriver.class);
    }
 

@@ -1,12 +1,14 @@
 package io.cyborgcode.roa.api.log;
 
 import java.util.regex.Pattern;
+import java.util.regex.Matcher;
 import java.util.Map;
 import java.util.LinkedHashMap;
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.util.function.Consumer;
 
 import static io.cyborgcode.roa.api.config.ApiConfigHolder.getApiConfig;
 
@@ -42,9 +44,65 @@ public final class SensitiveDataMasker {
             + ")[\\w.-]*[\\t ]*:[\\t ]*)[^\\r\\n]*");
       masked = headers.matcher(masked).replaceAll("$1" + MASK);
       Pattern fields = Pattern.compile("(?i)([\"']?[\\w.-]*(?:" + names
-            + ")[\\w.-]*[\"']?\\s*[:=]\\s*)"
-            + "(\"(?:\\\\.|[^\"\\\\])*\"|'[^']*'|[^&\\r\\n,;}]+)");
-      return fields.matcher(masked).replaceAll("$1\"" + MASK + "\"");
+            + ")[\\w.-]*[\"']?\\s*([:=])\\s*)");
+      Matcher matcher = fields.matcher(masked);
+      StringBuilder result = new StringBuilder();
+      int copied = 0;
+      while (matcher.find()) {
+         if (matcher.start() < copied) {
+            continue;
+         }
+         int end = valueEnd(masked, matcher.end(), "=".equals(matcher.group(2)));
+         result.append(masked, copied, matcher.end()).append('"').append(MASK).append('"');
+         copied = end;
+      }
+      return result.append(masked, copied, masked.length()).toString();
+   }
+
+   private static int valueEnd(String text, int start, boolean formValue) {
+      if (start == text.length()) {
+         return start;
+      }
+      char first = text.charAt(start);
+      if (!formValue && (first == '"' || first == '\'')) {
+         return quotedEnd(text, start);
+      }
+      if (!formValue && (first == '{' || first == '[')) {
+         return containerEnd(text, start);
+      }
+      String delimiters = formValue ? "&\r\n" : "&,;}\r\n]";
+      int end = start;
+      while (end < text.length() && delimiters.indexOf(text.charAt(end)) < 0) {
+         end++;
+      }
+      return end;
+   }
+
+   private static int quotedEnd(String text, int start) {
+      char quote = text.charAt(start);
+      for (int index = start + 1; index < text.length(); index++) {
+         if (text.charAt(index) == '\\') {
+            index++;
+         } else if (text.charAt(index) == quote) {
+            return index + 1;
+         }
+      }
+      return text.length();
+   }
+
+   private static int containerEnd(String text, int start) {
+      int depth = 0;
+      for (int index = start; index < text.length(); index++) {
+         char current = text.charAt(index);
+         if (current == '"' || current == '\'') {
+            index = quotedEnd(text, index) - 1;
+         } else if (current == '[' || current == '{') {
+            depth++;
+         } else if ((current == ']' || current == '}') && --depth == 0) {
+            return index + 1;
+         }
+      }
+      return text.length();
    }
 
    /**
@@ -81,12 +139,23 @@ public final class SensitiveDataMasker {
     * @return a stream that masks each diagnostic write before forwarding it
     */
    public static PrintStream output(PrintStream target) {
+      return maskedOutput(text -> {
+         target.print(text);
+         target.flush();
+      });
+   }
+
+   /** Routes optional REST Assured diagnostics through the masked ROA API logger. */
+   public static PrintStream loggerOutput() {
+      return maskedOutput(text -> LogApi.info("{}", text));
+   }
+
+   private static PrintStream maskedOutput(Consumer<String> target) {
       OutputStream output = new ByteArrayOutputStream() {
          @Override
          public synchronized void flush() {
-            target.print(mask(toString(StandardCharsets.UTF_8)));
+            target.accept(mask(toString(StandardCharsets.UTF_8)));
             reset();
-            target.flush();
          }
 
          @Override

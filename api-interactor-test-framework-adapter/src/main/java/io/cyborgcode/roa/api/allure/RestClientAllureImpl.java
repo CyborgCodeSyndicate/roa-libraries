@@ -88,9 +88,8 @@ public class RestClientAllureImpl extends RestClientImpl {
       int statusCode = response.getStatusCode();
       boolean isError = statusCode >= 400;
 
-      String stepTitle = isError
-            ? String.format("❌ Error Response: %d from %s-%s in %dms.", statusCode, methodName, url, duration)
-            : String.format("✅ Response: %d from %s-%s in %dms.", statusCode, methodName, url, duration);
+      String stepTitle = String.format("%s: %d from %s-%s in %dms.",
+            isError ? "❌ Error Response" : "✅ Response", statusCode, methodName, url, duration);
 
       Allure.step(stepTitle, () -> {
          addAttachmentIfPresent(ATTACHMENT_HTTP_METHOD, methodName);
