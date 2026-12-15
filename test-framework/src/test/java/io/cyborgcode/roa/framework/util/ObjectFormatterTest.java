@@ -117,6 +117,47 @@ public class ObjectFormatterTest {
         }
 
         @Test
+        @DisplayName("Should mask password, secret and token fields, also in nested objects")
+        void shouldMaskSensitiveFields() {
+            // Given
+            class Session {
+                final String accessToken = "private-token";
+                final String clientSecret = "private-secret";
+            }
+
+            class Login {
+                final String username = "tester";
+                final String password = "private-password";
+                final Session session = new Session();
+            }
+
+            // When
+            String result = ObjectFormatter.formatObjectFields(new Login());
+
+            // Then
+            assertTrue(result.contains("username: tester"));
+            assertTrue(result.contains("password: [REDACTED]"));
+            assertTrue(result.contains("accessToken: [REDACTED]"));
+            assertTrue(result.contains("clientSecret: [REDACTED]"));
+            assertFalse(result.contains("private-"));
+        }
+
+        @Test
+        @DisplayName("Should still show that a sensitive field is null")
+        void shouldShowNullSensitiveField() {
+            // Given
+            class Login {
+                final String password = null;
+            }
+
+            // When
+            String result = ObjectFormatter.formatObjectFields(new Login());
+
+            // Then
+            assertTrue(result.contains("password: null"));
+        }
+
+        @Test
         @DisplayName("Should format nested objects recursively")
         void shouldFormatNestedObjects() {
             // Given
@@ -907,6 +948,32 @@ public class ObjectFormatterTest {
                     return false;
                 }
             };
+        }
+
+        @Test
+        @DisplayName("Should mask sensitive fields in nested objects, maps and lists of the journey data")
+        void shouldMaskSensitiveJourneyData() {
+            // Given
+            class Login {
+                public final String username = "tester";
+                public final String password = "private-password";
+            }
+
+            class Journey {
+                public final Login login = new Login();
+                public final List<Login> logins = List.of(new Login());
+                public final Map<String, String> headers = Map.of("Authorization", "private-header");
+            }
+            JourneyData[] journeys = {createJourneyData("SensitiveJourney", false)};
+
+            // When
+            String result = ObjectFormatter.formatProcessedData(journeys, new Object[]{new Journey()});
+
+            // Then
+            assertTrue(result.contains("\"username\" : \"tester\""), result);
+            assertTrue(result.contains("\"password\" : \"[REDACTED]\""), result);
+            assertTrue(result.contains("\"Authorization\" : \"[REDACTED]\""), result);
+            assertFalse(result.contains("private-"), result);
         }
 
         @Test

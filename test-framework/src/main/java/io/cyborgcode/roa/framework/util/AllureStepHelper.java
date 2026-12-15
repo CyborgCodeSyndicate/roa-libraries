@@ -215,7 +215,7 @@ public class AllureStepHelper {
     *
     * <p>This method uses reflection to find all classes implementing {@link PropertyConfig} in both the
     * framework package and the project package. It then retrieves configuration key-value pairs from each
-    * implementation and returns them as a map.
+    * implementation and returns them as a map. Values of sensitive keys are masked.
     *
     * @return A map containing configuration keys and their corresponding values, annotated with their source.
     */
@@ -245,7 +245,8 @@ public class AllureStepHelper {
 
                            return new AbstractMap.SimpleEntry<>(
                                  key,
-                                 value + " (Source: " + configSourceValue + ")"
+                                 SensitiveValues.maskIfSensitive(key, value)
+                                       + " (Source: " + configSourceValue + ")"
                            );
                         } catch (Exception e) {
                            LogQuest.error("Error processing " + method.getName(), e);

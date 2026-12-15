@@ -33,7 +33,10 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -48,7 +51,6 @@ import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.platform.launcher.LauncherSession;
 import org.mockito.ArgumentCaptor;
-import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
@@ -62,10 +64,16 @@ import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.devtools.DevTools;
-import org.openqa.selenium.devtools.v148.network.Network;
-import org.openqa.selenium.devtools.v148.network.model.RequestId;
-import org.openqa.selenium.devtools.v148.network.model.RequestWillBeSent;
-import org.openqa.selenium.devtools.v148.network.model.ResponseReceived;
+import org.openqa.selenium.devtools.Command;
+import org.openqa.selenium.devtools.v158.fetch.Fetch;
+import org.openqa.selenium.devtools.v158.fetch.model.RequestPattern;
+import org.openqa.selenium.devtools.v158.fetch.model.RequestPaused;
+import org.openqa.selenium.devtools.v158.fetch.model.RequestStage;
+import org.openqa.selenium.devtools.v158.network.model.Request;
+import org.openqa.selenium.devtools.v158.network.model.RequestId;
+import org.openqa.selenium.devtools.v158.network.model.RequestWillBeSent;
+import org.openqa.selenium.devtools.v158.network.model.Response;
+import org.openqa.selenium.devtools.v158.network.model.ResponseReceived;
 import org.openqa.selenium.support.ui.WebDriverWait;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.ParameterizedTypeReference;
@@ -94,6 +102,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -439,8 +448,6 @@ class UiTestExtensionTest extends BaseUnitUITest {
          // storage wiring so postQuestCreationIntercept doesn't NPE
          when(quest.getStorage()).thenReturn(root);
          when(root.sub(UI)).thenReturn(ui);
-         when(ui.get(eq(RESPONSES), any(ParameterizedTypeReference.class)))
-            .thenReturn(null);
 
          // this actually runs: quest -> postQuestCreationIntercept(...)
          assertDoesNotThrow(() -> c.accept(quest));
@@ -1130,215 +1137,164 @@ class UiTestExtensionTest extends BaseUnitUITest {
       Storage uiStorage;
 
       private Method helper;
+      private List<ApiResponse> stored;
+      private Consumer<RequestWillBeSent> onRequest;
+      private Consumer<ResponseReceived> onResponse;
+      private Consumer<RequestPaused> onPaused;
 
       @BeforeEach
       void setUp() throws Exception {
          MockitoAnnotations.openMocks(this);
 
-         // 1) grab the private static helper
          helper = UiTestExtension.class
             .getDeclaredMethod("postQuestCreationIntercept",
                SuperQuest.class, String[].class);
          helper.setAccessible(true);
 
-         // 2a) create a little proxy that _does_ have getOriginal()
          interface ProxyDriver extends WebDriver {
             ChromeDriver getOriginal();
          }
          ProxyDriver proxy = mock(ProxyDriver.class);
 
-         // 2b) chain them: quest→smart→proxy→chrome→devTools
          when(quest.artifact(UiServiceFluent.class, SmartWebDriver.class))
             .thenReturn(smartWebDriver);
          when(smartWebDriver.getOriginal()).thenReturn(proxy);
          when(proxy.getOriginal()).thenReturn(chromeDriver);
          when(chromeDriver.getDevTools()).thenReturn(devTools);
 
-         // 3) wire storage
          when(quest.getStorage()).thenReturn(rootStorage);
          when(rootStorage.sub(UI)).thenReturn(uiStorage);
-         // first get(...) returns null so that addResponseInStorage will create a new list
-         when(uiStorage.get(eq(RESPONSES), any(ParameterizedTypeReference.class)))
-            .thenReturn(null);
+      }
+
+      @SuppressWarnings({"unchecked", "rawtypes"})
+      private void intercept(String... urlSubStrings) throws Exception {
+         helper.invoke(null, quest, urlSubStrings);
+
+         ArgumentCaptor<List<ApiResponse>> listCaptor = ArgumentCaptor.forClass((Class) List.class);
+         verify(uiStorage).put(eq(RESPONSES), listCaptor.capture());
+         stored = listCaptor.getValue();
+
+         ArgumentCaptor<Consumer<?>> listeners = ArgumentCaptor.forClass((Class) Consumer.class);
+         verify(devTools, times(3)).addListener(any(), listeners.capture());
+         onRequest = (Consumer<RequestWillBeSent>) listeners.getAllValues().get(0);
+         onResponse = (Consumer<ResponseReceived>) listeners.getAllValues().get(1);
+         onPaused = (Consumer<RequestPaused>) listeners.getAllValues().get(2);
+      }
+
+      @SuppressWarnings({"unchecked", "rawtypes"})
+      private List<String> sentCommands() {
+         ArgumentCaptor<Command<?>> commands = ArgumentCaptor.forClass((Class) Command.class);
+         verify(devTools, atLeastOnce()).send(commands.capture());
+         return commands.getAllValues().stream().map(Command::getMethod).toList();
+      }
+
+      private void networkResponse(String id, String method, String url, int status) {
+         var requestEvent = mock(RequestWillBeSent.class);
+         var request = mock(Request.class);
+         when(request.getMethod()).thenReturn(method);
+         when(requestEvent.getRequest()).thenReturn(request);
+         when(requestEvent.getRequestId()).thenReturn(new RequestId(id));
+         onRequest.accept(requestEvent);
+
+         var responseEvent = mock(ResponseReceived.class);
+         var response = mock(Response.class);
+         when(response.getStatus()).thenReturn(status);
+         when(response.getUrl()).thenReturn(url);
+         when(responseEvent.getResponse()).thenReturn(response);
+         when(responseEvent.getRequestId()).thenReturn(new RequestId(id));
+         onResponse.accept(responseEvent);
+      }
+
+      private void paused(String method, String url, int status) {
+         var event = mock(RequestPaused.class);
+         var request = mock(Request.class);
+         when(request.getMethod()).thenReturn(method);
+         when(request.getUrl()).thenReturn(url);
+         when(event.getRequest()).thenReturn(request);
+         when(event.getRequestId()).thenReturn(mock());
+         when(event.getResponseStatusCode()).thenReturn(Optional.of(status));
+         onPaused.accept(event);
+      }
+
+      private void bodyIs(String body, boolean base64) {
+         var bodyResponse = mock(Fetch.GetResponseBodyResponse.class);
+         when(bodyResponse.getBody()).thenReturn(body);
+         when(bodyResponse.getBase64Encoded()).thenReturn(base64);
+         when(devTools.send(any())).thenReturn(bodyResponse);
       }
 
       @Test
-      @DisplayName("normal body under 10k → stored verbatim")
-      void normalBodyGetsStored() throws Exception {
-         // arrange: capture what ends up in storage
-         List<ApiResponse> captured = new ArrayList<>();
-         doAnswer(inv -> {
-            @SuppressWarnings("unchecked")
-            List<ApiResponse> list = (List<ApiResponse>) inv.getArgument(1);
-            captured.addAll(list);
-            return null;
-         }).when(uiStorage).put(eq(RESPONSES), anyList());
+      @DisplayName("stores one thread-safe list once and enables Fetch interception")
+      void storesListOnceAndEnablesFetch() throws Exception {
+         intercept("foo");
 
-         // act: run the helper
-         helper.invoke(null, quest, new String[] {"foo"});
+         assertTrue(stored instanceof CopyOnWriteArrayList, "list must be safe to read while events arrive");
+         assertTrue(stored.isEmpty());
+         assertTrue(sentCommands().contains("Fetch.enable"));
+      }
 
-         // now verify that addListener was called exactly twice,
-         // and capture the two Consumers in order:
-         @SuppressWarnings("unchecked")
-         ArgumentCaptor<Consumer<?>> listenerCaptor =
-            ArgumentCaptor.forClass((Class) Consumer.class);
+      @Test
+      @DisplayName("paused matching response → body read, request continued, response stored")
+      void pausedResponseStoredWithBody() throws Exception {
+         intercept("foo");
+         bodyIs("{\"data\":1}", false);
 
-         verify(devTools, times(2)).addListener(any(), listenerCaptor.capture());
+         paused("POST", "https://example.com/foo", 200);
 
-         // the first listener is the RequestWillBeSent consumer:
-         @SuppressWarnings("unchecked")
-         Consumer<RequestWillBeSent> reqListener =
-            (Consumer<RequestWillBeSent>) listenerCaptor.getAllValues().get(0);
-
-         // the second is the ResponseReceived consumer:
-         @SuppressWarnings("unchecked")
-         Consumer<ResponseReceived> resListener =
-            (Consumer<ResponseReceived>) listenerCaptor.getAllValues().get(1);
-
-         // now simulate a request event
-         var fakeReqEvent = mock(RequestWillBeSent.class);
-         var fakeReq = mock(org.openqa.selenium.devtools.v148.network.model.Request.class);
-         when(fakeReq.getMethod()).thenReturn("GET");
-         when(fakeReqEvent.getRequest()).thenReturn(fakeReq);
-         RequestId rid = new RequestId("rid-1");
-         when(fakeReqEvent.getRequestId()).thenReturn(rid);
-
-         reqListener.accept(fakeReqEvent);
-
-         // simulate a matching response event
-         var fakeRespEvent = mock(ResponseReceived.class);
-         var fakeResp = mock(org.openqa.selenium.devtools.v148.network.model.Response.class);
-         when(fakeResp.getStatus()).thenReturn(200);
-         when(fakeResp.getUrl()).thenReturn("https://example.com/foo");
-         when(fakeRespEvent.getResponse()).thenReturn(fakeResp);
-         when(fakeRespEvent.getRequestId()).thenReturn(rid);
-
-         // stub the body to “hello”
-         var bodyResponse = mock(Network.GetResponseBodyResponse.class);
-         when(bodyResponse.getBody()).thenReturn("hello");
-         when(devTools.send(any())).thenReturn(bodyResponse);
-
-         resListener.accept(fakeRespEvent);
-
-         // assert that exactly one ApiResponse landed in storage
-         assertEquals(1, captured.size());
-         ApiResponse r = captured.get(0);
-         assertEquals("GET", r.getMethod());
+         assertEquals(1, stored.size());
+         ApiResponse r = stored.get(0);
+         assertEquals("POST", r.getMethod());
          assertEquals(200, r.getStatus());
          assertEquals("https://example.com/foo", r.getUrl());
-         assertEquals("hello", r.getBody());
+         assertEquals("{\"data\":1}", r.getBody());
+         assertTrue(sentCommands().contains("Fetch.continueRequest"), "the paused request must be continued");
       }
 
+      @Test
+      @DisplayName("base64-encoded body → decoded")
+      void base64BodyDecoded() throws Exception {
+         intercept("foo");
+         bodyIs(Base64.getEncoder().encodeToString("{\"id\":7}".getBytes(StandardCharsets.UTF_8)), true);
+
+         paused("GET", "https://example.com/foo", 200);
+
+         assertEquals("{\"id\":7}", stored.get(0).getBody());
+      }
 
       @Test
-      @DisplayName("exception fetching body → error stored")
+      @DisplayName("exception fetching body → error stored and request still continued")
       void exceptionFetchingBody() throws Exception {
-         // arrange: capture whatever ends up in storage
-         List<ApiResponse> captured = new ArrayList<>();
-         doAnswer(inv -> {
-            @SuppressWarnings("unchecked")
-            List<ApiResponse> list = (List<ApiResponse>) inv.getArgument(1);
-            captured.addAll(list);
-            return null;
-         }).when(uiStorage).put(eq(RESPONSES), anyList());
+         intercept("foo");
+         when(devTools.send(any())).thenThrow(new RuntimeException("boom!"));
 
-         // act: invoke the helper
-         helper.invoke(null, quest, new String[] {"foo"});
+         paused("DELETE", "https://error/foo", 500);
 
-         // capture both addListener calls (request & response)
-         @SuppressWarnings("unchecked")
-         ArgumentCaptor<Consumer<?>> listenerCaptor =
-            ArgumentCaptor.forClass((Class) Consumer.class);
-         verify(devTools, times(2)).addListener(any(), listenerCaptor.capture());
-
-         // extract the two listeners
-         @SuppressWarnings("unchecked")
-         Consumer<RequestWillBeSent> reqListener =
-            (Consumer<RequestWillBeSent>) listenerCaptor.getAllValues().get(0);
-         @SuppressWarnings("unchecked")
-         Consumer<ResponseReceived> resListener =
-            (Consumer<ResponseReceived>) listenerCaptor.getAllValues().get(1);
-
-         // fire a fake request so we map rid → method
-         var fakeReq = mock(org.openqa.selenium.devtools.v148.network.model.Request.class);
-         when(fakeReq.getMethod()).thenReturn("DELETE");
-         var fakeReqEvent = mock(RequestWillBeSent.class);
-         when(fakeReqEvent.getRequest()).thenReturn(fakeReq);
-         RequestId rid = new RequestId("rid-3");
-         when(fakeReqEvent.getRequestId()).thenReturn(rid);
-         reqListener.accept(fakeReqEvent);
-
-         // now fire a fake response whose URL contains "foo"
-         var fakeResp = mock(org.openqa.selenium.devtools.v148.network.model.Response.class);
-         when(fakeResp.getStatus()).thenReturn(500);
-         when(fakeResp.getUrl()).thenReturn("https://error/foo");
-         var fakeRespEvent = mock(ResponseReceived.class);
-         when(fakeRespEvent.getResponse()).thenReturn(fakeResp);
-         when(fakeRespEvent.getRequestId()).thenReturn(rid);
-
-         // stub send(...) to throw
-         when(devTools.send(any()))
-            .thenThrow(new RuntimeException("boom!"));
-
-         // invoke the response listener
-         resListener.accept(fakeRespEvent);
-
-         // assert we recorded exactly one response, with the error message
-         assertEquals(1, captured.size(), "should have recorded exactly one ApiResponse");
-         assertEquals(
-            "Error retrieving response body: boom!",
-            captured.get(0).getBody(),
-            "body should contain the caught exception message"
-         );
+         assertEquals(1, stored.size(), "should have recorded exactly one ApiResponse");
+         assertEquals("Error retrieving response body: boom!", stored.get(0).getBody());
+         assertTrue(sentCommands().contains("Fetch.continueRequest"), "the paused request must be continued");
       }
 
       @Test
-      @DisplayName("non-matching URL → skips body retrieval and leaves body null")
-      void nonMatchingUrlSkipsBodyRetrieval() throws Exception {
-         // arrange: capture whatever ends up in storage
-         List<ApiResponse> captured = new ArrayList<>();
-         doAnswer(inv -> {
-            @SuppressWarnings("unchecked")
-            List<ApiResponse> list = (List<ApiResponse>) inv.getArgument(1);
-            captured.addAll(list);
-            return null;
-         }).when(uiStorage).put(eq(RESPONSES), anyList());
+      @DisplayName("matching URL with null body → stored as null")
+      void matchingUrlWithNullBodyRecorded() throws Exception {
+         intercept("example");
+         bodyIs(null, false);
 
-         // act: invoke with a pattern that will NOT match the response URL
-         helper.invoke(null, quest, new String[] {"nomatch"});
+         paused("HEAD", "https://example.com/null", 307);
 
-         // grab both listeners at once
-         @SuppressWarnings("unchecked")
-         ArgumentCaptor<Consumer<?>> cap = ArgumentCaptor.forClass((Class) Consumer.class);
-         verify(devTools, times(2)).addListener(any(), cap.capture());
+         assertEquals(1, stored.size());
+         assertNull(stored.get(0).getBody(), "body should be recorded as null when getBody() returns null");
+      }
 
-         // unpack them
-         @SuppressWarnings("unchecked")
-         Consumer<RequestWillBeSent> onReq = (Consumer<RequestWillBeSent>) cap.getAllValues().get(0);
-         @SuppressWarnings("unchecked")
-         Consumer<ResponseReceived> onRes = (Consumer<ResponseReceived>) cap.getAllValues().get(1);
+      @Test
+      @DisplayName("non-matching URL → stored from Network without a body")
+      void nonMatchingUrlStoredFromNetwork() throws Exception {
+         intercept("nomatch");
 
-         // simulate the request
-         var reqEvent = mock(RequestWillBeSent.class);
-         var req = mock(org.openqa.selenium.devtools.v148.network.model.Request.class);
-         when(req.getMethod()).thenReturn("PATCH");
-         when(reqEvent.getRequest()).thenReturn(req);
-         RequestId rid = new RequestId("x");
-         when(reqEvent.getRequestId()).thenReturn(rid);
-         onReq.accept(reqEvent);
+         networkResponse("x", "PATCH", "https://example.com/foo", 418);
 
-         // simulate a response whose URL does *not* contain "nomatch"
-         var resEvent = mock(ResponseReceived.class);
-         var res = mock(org.openqa.selenium.devtools.v148.network.model.Response.class);
-         when(res.getStatus()).thenReturn(418);
-         when(res.getUrl()).thenReturn("https://example.com/foo");
-         when(resEvent.getResponse()).thenReturn(res);
-         when(resEvent.getRequestId()).thenReturn(rid);
-         onRes.accept(resEvent);
-
-         // assert we got one entry, with method & status, but body stayed null
-         assertEquals(1, captured.size());
-         ApiResponse out = captured.get(0);
+         assertEquals(1, stored.size());
+         ApiResponse out = stored.get(0);
          assertEquals("PATCH", out.getMethod());
          assertEquals(418, out.getStatus());
          assertEquals("https://example.com/foo", out.getUrl());
@@ -1346,57 +1302,27 @@ class UiTestExtensionTest extends BaseUnitUITest {
       }
 
       @Test
-      @DisplayName("matching URL with null body → stored as null")
-      void matchingUrlWithNullBodyRecorded() throws Exception {
-         // arrange: capture storage
-         List<ApiResponse> captured = new ArrayList<>();
-         doAnswer(inv -> {
-            @SuppressWarnings("unchecked")
-            List<ApiResponse> list = (List<ApiResponse>) inv.getArgument(1);
-            captured.addAll(list);
-            return null;
-         }).when(uiStorage).put(eq(RESPONSES), anyList());
+      @DisplayName("matching URL seen by Network → not stored twice")
+      void matchingUrlNotStoredByNetwork() throws Exception {
+         intercept("foo");
 
-         // act: invoke with pattern “example” so we match the URL
-         helper.invoke(null, quest, new String[] {"example"});
+         networkResponse("y", "POST", "https://example.com/foo", 201);
 
-         // grab both listeners
-         @SuppressWarnings("unchecked")
-         ArgumentCaptor<Consumer<?>> cap = ArgumentCaptor.forClass((Class) Consumer.class);
-         verify(devTools, times(2)).addListener(any(), cap.capture());
+         assertTrue(stored.isEmpty(), "matching responses are recorded by the Fetch listener only");
+      }
 
-         @SuppressWarnings("unchecked")
-         Consumer<RequestWillBeSent> onReq = (Consumer<RequestWillBeSent>) cap.getAllValues().get(0);
-         @SuppressWarnings("unchecked")
-         Consumer<ResponseReceived> onRes = (Consumer<ResponseReceived>) cap.getAllValues().get(1);
+      @Test
+      @DisplayName("URL wildcards are escaped in the Fetch patterns")
+      @SuppressWarnings("unchecked")
+      void patternsEscapeWildcards() throws Exception {
+         Method patterns = UiTestExtension.class.getDeclaredMethod("responseStagePatterns", String[].class);
+         patterns.setAccessible(true);
 
-         // fire the request → method mapping
-         var reqEvent = mock(RequestWillBeSent.class);
-         var req = mock(org.openqa.selenium.devtools.v148.network.model.Request.class);
-         when(req.getMethod()).thenReturn("HEAD");
-         when(reqEvent.getRequest()).thenReturn(req);
-         RequestId rid = new RequestId("y");
-         when(reqEvent.getRequestId()).thenReturn(rid);
-         onReq.accept(reqEvent);
+         List<RequestPattern> result =
+            (List<RequestPattern>) patterns.invoke(null, (Object) new String[] {"/api/items?limit=*"});
 
-         // fire a matching response
-         var resEvent = mock(ResponseReceived.class);
-         var res = mock(org.openqa.selenium.devtools.v148.network.model.Response.class);
-         when(res.getStatus()).thenReturn(307);
-         when(res.getUrl()).thenReturn("https://example.com/null");
-         when(resEvent.getResponse()).thenReturn(res);
-         when(resEvent.getRequestId()).thenReturn(rid);
-
-         // stub send(...) to return a body‐response whose getBody() is null
-         var bodyResp = mock(Network.GetResponseBodyResponse.class);
-         when(bodyResp.getBody()).thenReturn(null);
-         when(devTools.send(any())).thenReturn(bodyResp);
-
-         onRes.accept(resEvent);
-
-         // assert that we still recorded one response, but its body is null
-         assertEquals(1, captured.size());
-         assertNull(captured.get(0).getBody(), "body should be recorded as null when getBody() returns null");
+         assertEquals(Optional.of("*/api/items\\?limit=\\**"), result.get(0).getUrlPattern());
+         assertEquals(Optional.of(RequestStage.RESPONSE), result.get(0).getRequestStage());
       }
    }
 
@@ -1447,7 +1373,7 @@ class UiTestExtensionTest extends BaseUnitUITest {
          Storage root = mock(Storage.class), uiSub = mock(Storage.class);
          when(superQuest.getStorage()).thenReturn(root);
          when(root.sub(UI)).thenReturn(uiSub);
-         when(uiSub.getAllByClass(RESPONSES, ApiResponse.class)).thenReturn(List.of());
+         when(uiSub.get(eq(RESPONSES), any(ParameterizedTypeReference.class))).thenReturn(List.of());
 
          // 3) static‐mock SpringExtension + UiFrameworkConfigHolder
          try (var spring = mockStatic(SpringExtension.class);
@@ -1482,7 +1408,7 @@ class UiTestExtensionTest extends BaseUnitUITest {
          Storage root = mock(Storage.class), uiSub = mock(Storage.class);
          when(superQuest.getStorage()).thenReturn(root);
          when(root.sub(UI)).thenReturn(uiSub);
-         when(uiSub.getAllByClass(RESPONSES, ApiResponse.class)).thenReturn(List.of());
+         when(uiSub.get(eq(RESPONSES), any(ParameterizedTypeReference.class))).thenReturn(List.of());
 
          // 3) static‐mock SpringExtension & UiFrameworkConfigHolder
          try (var spring = mockStatic(SpringExtension.class);
@@ -1519,7 +1445,7 @@ class UiTestExtensionTest extends BaseUnitUITest {
          Storage root = mock(Storage.class), uiSub = mock(Storage.class);
          when(superQuest.getStorage()).thenReturn(root);
          when(root.sub(UI)).thenReturn(uiSub);
-         when(uiSub.getAllByClass(RESPONSES, ApiResponse.class)).thenReturn(List.of());
+         when(uiSub.get(eq(RESPONSES), any(ParameterizedTypeReference.class))).thenReturn(List.of());
 
          // 3) static‐mock SpringExtension & UiFrameworkConfigHolder
          try (var spring = mockStatic(SpringExtension.class);
@@ -1627,7 +1553,7 @@ class UiTestExtensionTest extends BaseUnitUITest {
          when(superQuest.getStorage()).thenReturn(rootStorage);
          when(rootStorage.sub(UI)).thenReturn(uiStorage);
          ApiResponse dummy = new ApiResponse("u", "M", 200);
-         when(uiStorage.getAllByClass(RESPONSES, ApiResponse.class))
+         when(uiStorage.get(eq(RESPONSES), any(ParameterizedTypeReference.class)))
             .thenReturn(List.of(dummy));
 
          // — ResponseFormatter stub
@@ -2124,29 +2050,15 @@ class UiTestExtensionTest extends BaseUnitUITest {
    }
 
    @Nested
-   @DisplayName("addResponseInStorage helper")
-   class AddResponseInStorageTests {
-
-      @Mock
-      Storage rootStorage;
-      @Mock
-      Storage uiStorage;
-      @Captor
-      ArgumentCaptor<List<ApiResponse>> listCaptor;
+   @DisplayName("addResponse helper")
+   class AddResponseTests {
 
       Method helper;
       ApiResponse resp1, resp2;
 
       @BeforeEach
       void setUp() throws Exception {
-         MockitoAnnotations.openMocks(this);
-
-         // when code does storage.sub(UI) → our uiStorage mock
-         when(rootStorage.sub(UI)).thenReturn(uiStorage);
-
-         // grab the private static helper
-         helper = UiTestExtension.class
-            .getDeclaredMethod("addResponseInStorage", Storage.class, ApiResponse.class);
+         helper = UiTestExtension.class.getDeclaredMethod("addResponse", List.class, ApiResponse.class);
          helper.setAccessible(true);
 
          resp1 = new ApiResponse("https://foo.example", "GET", 200);
@@ -2154,41 +2066,14 @@ class UiTestExtensionTest extends BaseUnitUITest {
       }
 
       @Test
-      @DisplayName("when storage empty → creates new list and adds one entry")
-      void firstResponse() throws Exception {
-         // simulate no existing list
-         when(uiStorage.get(eq(RESPONSES), any(ParameterizedTypeReference.class)))
-            .thenReturn(null);
+      @DisplayName("appends to the given list in arrival order")
+      void appendsInOrder() throws Exception {
+         List<ApiResponse> responses = new CopyOnWriteArrayList<>();
 
-         // invoke helper
-         helper.invoke(null, rootStorage, resp1);
+         helper.invoke(null, responses, resp1);
+         helper.invoke(null, responses, resp2);
 
-         // verify we put exactly one‐element list
-         verify(uiStorage).put(eq(RESPONSES), listCaptor.capture());
-         List<ApiResponse> stored = listCaptor.getValue();
-
-         assertNotNull(stored, "the RESPONSES entry should exist");
-         assertEquals(1, stored.size(), "should have created one‐element list");
-         assertSame(resp1, stored.get(0), "must store exactly the passed‐in object");
-      }
-
-      @Test
-      @DisplayName("when list already present → appends to existing list")
-      void subsequentResponse() throws Exception {
-         // simulate an existing single‐element list
-         when(uiStorage.get(eq(RESPONSES), any(ParameterizedTypeReference.class)))
-            .thenReturn(new ArrayList<>(List.of(resp1)));
-
-         // invoke helper again
-         helper.invoke(null, rootStorage, resp2);
-
-         // verify we put back a two‐element list
-         verify(uiStorage).put(eq(RESPONSES), listCaptor.capture());
-         List<ApiResponse> stored = listCaptor.getValue();
-
-         assertNotNull(stored, "the RESPONSES entry should still exist");
-         assertEquals(2, stored.size(), "should have two elements now");
-         assertIterableEquals(List.of(resp1, resp2), stored, "must preserve insertion order");
+         assertIterableEquals(List.of(resp1, resp2), responses, "must preserve insertion order");
       }
    }
 

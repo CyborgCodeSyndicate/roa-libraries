@@ -2,6 +2,7 @@ package io.cyborgcode.roa.api.allure;
 
 import io.cyborgcode.roa.api.client.RestClientImpl;
 import io.qameta.allure.Allure;
+import io.cyborgcode.roa.api.log.SensitiveDataMasker;
 import io.restassured.response.Response;
 import org.springframework.stereotype.Component;
 
@@ -39,7 +40,7 @@ public class RestClientAllureImpl extends RestClientImpl {
    protected void printRequest(final String methodName, final String finalUrl, final String body,
                                final String headers) {
       super.printRequest(methodName, finalUrl, body, headers);
-      logRequestDetails(methodName, finalUrl, headers, body);
+      logRequestDetails(methodName, SensitiveDataMasker.mask(finalUrl), headers, body);
    }
 
    /**
@@ -54,7 +55,7 @@ public class RestClientAllureImpl extends RestClientImpl {
    protected void printResponse(final String methodName, final String finalUrl, final Response response,
                                 final long duration) {
       super.printResponse(methodName, finalUrl, response, duration);
-      logResponseDetails(methodName, finalUrl, response, duration);
+      logResponseDetails(methodName, SensitiveDataMasker.mask(finalUrl), response, duration);
    }
 
    /**
@@ -104,7 +105,7 @@ public class RestClientAllureImpl extends RestClientImpl {
          // Safely handle null body
          String body = "";
          if (response.getBody() != null) {
-            body = response.getBody().prettyPrint();
+            body = response.getBody().asPrettyString();
          }
          addAttachmentIfPresent(ATTACHMENT_RESPONSE_BODY, body);
       });
@@ -118,6 +119,7 @@ public class RestClientAllureImpl extends RestClientImpl {
     */
    private void addAttachmentIfPresent(String name, String content) {
       if (content != null && !content.trim().isEmpty()) {
+         content = SensitiveDataMasker.mask(content);
          if (content.length() > MAX_BODY_LENGTH) {
             content = content.substring(0, MAX_BODY_LENGTH) + "... (truncated)";
          }

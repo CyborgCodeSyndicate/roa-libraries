@@ -50,7 +50,7 @@ public class InputServiceImpl extends AbstractComponentService<InputComponentTyp
     */
    @Override
    public void insert(final InputComponentType componentType, final SmartWebElement container, final String value) {
-      LogUi.step("Inserting value: '{}' into input component of type: '{}'.", value, componentType.getType().name());
+      LogUi.step("Inserting into input component of type: '{}'.", componentType.getType().name());
       inputComponent(componentType).insert(container, value);
    }
 
@@ -65,7 +65,7 @@ public class InputServiceImpl extends AbstractComponentService<InputComponentTyp
    @Override
    public void insert(final InputComponentType componentType, final SmartWebElement container,
                       final String inputFieldLabel, final String value) {
-      LogUi.step("Inserting value: '{}' into input field labeled: '{}' of type: '{}'.", value, inputFieldLabel,
+      LogUi.step("Inserting into input field labeled: '{}' of type: '{}'.", inputFieldLabel,
             componentType.getType().name());
       inputComponent(componentType).insert(container, inputFieldLabel, value);
    }
@@ -79,7 +79,7 @@ public class InputServiceImpl extends AbstractComponentService<InputComponentTyp
     */
    @Override
    public void insert(final InputComponentType componentType, final String inputFieldLabel, final String value) {
-      LogUi.step("Inserting value: '{}' into input field labeled: '{}' of type: '{}'.", value, inputFieldLabel,
+      LogUi.step("Inserting into input field labeled: '{}' of type: '{}'.", inputFieldLabel,
             componentType.getType().name());
       inputComponent(componentType).insert(inputFieldLabel, value);
    }
@@ -94,7 +94,7 @@ public class InputServiceImpl extends AbstractComponentService<InputComponentTyp
    @Override
    public void insert(final InputComponentType componentType, final By inputFieldContainerLocator,
                       final String value) {
-      LogUi.step("Inserting value: '{}' into input component of type: '{}'.", value, componentType.getType().name());
+      LogUi.step("Inserting into input component of type: '{}'.", componentType.getType().name());
       inputComponent(componentType).insert(inputFieldContainerLocator, value);
    }
 
