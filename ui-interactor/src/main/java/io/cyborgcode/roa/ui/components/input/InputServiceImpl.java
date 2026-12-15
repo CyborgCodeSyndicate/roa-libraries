@@ -50,7 +50,8 @@ public class InputServiceImpl extends AbstractComponentService<InputComponentTyp
     */
    @Override
    public void insert(final InputComponentType componentType, final SmartWebElement container, final String value) {
-      LogUi.step("Inserting into input component of type: '{}'.", componentType.getType().name());
+      LogUi.step("Inserting value: '{}' into input component of type: '{}'.",
+            SensitiveData.forReport(value), componentType.getType().name());
       inputComponent(componentType).insert(container, value);
    }
 
@@ -65,8 +66,8 @@ public class InputServiceImpl extends AbstractComponentService<InputComponentTyp
    @Override
    public void insert(final InputComponentType componentType, final SmartWebElement container,
                       final String inputFieldLabel, final String value) {
-      LogUi.step("Inserting into input field labeled: '{}' of type: '{}'.", inputFieldLabel,
-            componentType.getType().name());
+      LogUi.step("Inserting value: '{}' into input field labeled: '{}' of type: '{}'.",
+            SensitiveData.forReport(value, inputFieldLabel), inputFieldLabel, componentType.getType().name());
       inputComponent(componentType).insert(container, inputFieldLabel, value);
    }
 
@@ -79,8 +80,8 @@ public class InputServiceImpl extends AbstractComponentService<InputComponentTyp
     */
    @Override
    public void insert(final InputComponentType componentType, final String inputFieldLabel, final String value) {
-      LogUi.step("Inserting into input field labeled: '{}' of type: '{}'.", inputFieldLabel,
-            componentType.getType().name());
+      LogUi.step("Inserting value: '{}' into input field labeled: '{}' of type: '{}'.",
+            SensitiveData.forReport(value, inputFieldLabel), inputFieldLabel, componentType.getType().name());
       inputComponent(componentType).insert(inputFieldLabel, value);
    }
 
@@ -94,7 +95,8 @@ public class InputServiceImpl extends AbstractComponentService<InputComponentTyp
    @Override
    public void insert(final InputComponentType componentType, final By inputFieldContainerLocator,
                       final String value) {
-      LogUi.step("Inserting into input component of type: '{}'.", componentType.getType().name());
+      LogUi.step("Inserting value: '{}' into input component of type: '{}'.",
+            SensitiveData.forReport(value, String.valueOf(inputFieldContainerLocator)), componentType.getType().name());
       inputComponent(componentType).insert(inputFieldContainerLocator, value);
    }
 
@@ -368,7 +370,11 @@ public class InputServiceImpl extends AbstractComponentService<InputComponentTyp
          throw new IllegalArgumentException("Component type needs to be from: InputComponentType.");
       }
       LogUi.step("Inserting value into component of type: '{}' using locator.", componentType.getType().name());
-      insert((InputComponentType) componentType, locator, (String) values[0]);
+      if (values[0] instanceof SensitiveData) {
+         insertSensitive((InputComponentType) componentType, locator, (SensitiveData) values[0]);
+      } else {
+         insert((InputComponentType) componentType, locator, (String) values[0]);
+      }
    }
 
    /**

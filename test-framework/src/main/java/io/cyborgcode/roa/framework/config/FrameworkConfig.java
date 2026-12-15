@@ -19,6 +19,17 @@ import org.aeonbits.owner.Config;
 public interface FrameworkConfig extends Config {
 
    /**
+    * Additional literal name fragments to redact in object and config reports, ignoring case.
+    * Built-in credential names remain sensitive.
+    *
+    * @return comma-separated additional sensitive names
+    */
+   @DefaultValue("")
+   @Key("reporting.sensitive.keys")
+   @Separator(",")
+   String[] sensitiveDataKeys();
+
+   /**
     * Retrieves the base package of the project.
     *
     * @return The base package name defined in the configuration.

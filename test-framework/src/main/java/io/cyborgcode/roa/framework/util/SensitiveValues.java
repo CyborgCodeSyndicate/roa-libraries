@@ -1,6 +1,9 @@
 package io.cyborgcode.roa.framework.util;
 
 import java.util.regex.Pattern;
+import java.util.Locale;
+
+import static io.cyborgcode.roa.framework.config.FrameworkConfigHolder.getFrameworkConfig;
 
 /**
  * Hides authentication values in reports, such as passwords and tokens, based on the name they are stored under.
@@ -26,7 +29,19 @@ final class SensitiveValues {
     * @return true when values stored under that name must not be reported
     */
    static boolean isSensitive(String name) {
-      return SENSITIVE_NAME.matcher(name).find();
+      if (SENSITIVE_NAME.matcher(name).find()) {
+         return true;
+      }
+      String[] additional = getFrameworkConfig().sensitiveDataKeys();
+      if (additional != null) {
+         for (String key : additional) {
+            if (key != null && !key.isBlank() && name.toLowerCase(Locale.ROOT)
+                  .contains(key.trim().toLowerCase(Locale.ROOT))) {
+               return true;
+            }
+         }
+      }
+      return false;
    }
 
    /**

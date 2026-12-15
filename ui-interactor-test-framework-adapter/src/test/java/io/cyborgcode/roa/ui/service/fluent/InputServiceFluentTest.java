@@ -1,6 +1,11 @@
 package io.cyborgcode.roa.ui.service.fluent;
 
 import io.cyborgcode.roa.framework.storage.Storage;
+import io.cyborgcode.roa.ui.components.input.SensitiveData;
+import io.cyborgcode.roa.ui.config.UiConfig;
+import io.cyborgcode.roa.ui.config.UiConfigHolder;
+import org.aeonbits.owner.ConfigFactory;
+import java.util.Map;
 import io.cyborgcode.roa.ui.BaseUnitUITest;
 import io.cyborgcode.roa.ui.selenium.InputUiElement;
 import io.cyborgcode.roa.ui.selenium.smart.SmartWebDriver;
@@ -17,6 +22,7 @@ import org.mockito.MockedStatic;
 import org.openqa.selenium.By;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
@@ -83,6 +89,61 @@ class InputServiceFluentTest extends BaseUnitUITest {
       assertThat(mockService.lastLocator).isEqualTo(By.id("testInput"));
       assertThat(mockService.lastValue).isEqualTo(value);
       assertThat(result).isSameAs(uiServiceFluent);
+      allureMock.verify(() -> Allure.step("[UI - Input] Insert value 'test value' into input element: " + element));
+   }
+
+   @Test
+   void sensitiveInsertRedactsAllureAndPreservesTheActualInput() {
+      String secret = "private-input";
+      UiServiceFluent<?> result = sut.insertSensitive(element, SensitiveData.of(secret));
+      assertThat(mockService.lastValue).isEqualTo(secret);
+      assertThat(result).isSameAs(uiServiceFluent);
+      allureMock.verify(() -> Allure.step("[UI - Input] Insert value '[REDACTED]' into input element: " + element));
+      assertThat(SensitiveData.forReport(secret)).isEqualTo(secret);
+   }
+
+   @Test
+   void consumerConfigurationAutomaticallyMasksAnExistingInsertCall() {
+      UiConfig config = ConfigFactory.create(UiConfig.class,
+            Map.of("reporting.sensitive.keys", "DUMMY"));
+      try (MockedStatic<UiConfigHolder> holder = mockStatic(UiConfigHolder.class)) {
+         holder.when(UiConfigHolder::getUiConfig).thenReturn(config);
+         sut.insert(element, "private-input");
+         assertThat(mockService.lastValue).isEqualTo("private-input");
+         allureMock.verify(() -> Allure.step("[UI - Input] Insert value '[REDACTED]' into input element: " + element));
+      }
+   }
+
+   @Test
+   void configuredSensitiveValidationComparesActualValuesWithoutExposingFailures() {
+      UiConfig config = ConfigFactory.create(UiConfig.class,
+            Map.of("reporting.sensitive.keys", "DUMMY"));
+      doAnswer(invocation -> {
+         ((Runnable) invocation.getArgument(0)).run();
+         return uiServiceFluent;
+      }).when(uiServiceFluent).validate(any(Runnable.class));
+      doAnswer(invocation -> {
+         org.assertj.core.api.SoftAssertions assertions = new org.assertj.core.api.SoftAssertions();
+         java.util.function.Consumer<org.assertj.core.api.SoftAssertions> validation = invocation.getArgument(0);
+         validation.accept(assertions);
+         assertions.assertAll();
+         return uiServiceFluent;
+      }).when(uiServiceFluent).validate(any(java.util.function.Consumer.class));
+      try (MockedStatic<UiConfigHolder> holder = mockStatic(UiConfigHolder.class)) {
+         holder.when(UiConfigHolder::getUiConfig).thenReturn(config);
+         mockService.returnValue = "private-actual";
+         for (boolean soft : new boolean[]{false, true}) {
+            assertThatThrownBy(() -> sut.validateValue(element, "private-expected", soft))
+                  .isInstanceOf(AssertionError.class)
+                  .hasMessageNotContaining("private-actual")
+                  .hasMessageNotContaining("private-expected");
+         }
+         mockService.returnValue = "private-expected";
+         sut.validateValue(element, "private-expected");
+         sut.validateValue(element, "private-expected", true);
+         allureMock.verify(() -> Allure.step("[UI - Input] Validate value of input element: " + element
+               + " is equal to: [REDACTED]"), org.mockito.Mockito.times(4));
+      }
    }
 
    @Test

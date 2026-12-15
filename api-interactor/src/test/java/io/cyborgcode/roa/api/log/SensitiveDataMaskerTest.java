@@ -1,12 +1,35 @@
 package io.cyborgcode.roa.api.log;
 
 import org.junit.jupiter.api.Test;
+import io.cyborgcode.roa.api.config.ApiConfig;
+import io.cyborgcode.roa.api.config.ApiConfigHolder;
+import org.aeonbits.owner.ConfigFactory;
+import org.mockito.MockedStatic;
+import java.util.Map;
+
+import static org.mockito.Mockito.mockStatic;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SensitiveDataMaskerTest {
+   @Test
+   void consumerConfigurationExtendsJsonFormHeaderAndParameterMasking() {
+      ApiConfig config = ConfigFactory.create(ApiConfig.class,
+            Map.of("reporting.sensitive.keys", "nationalId, account.id, x-api-key"));
+      try (MockedStatic<ApiConfigHolder> holder = mockStatic(ApiConfigHolder.class)) {
+         holder.when(ApiConfigHolder::getApiConfig).thenReturn(config);
+         String json = SensitiveDataMasker.mask("{\"NATIONALID\":\"private-id\",\"name\":\"visible\"}");
+         assertFalse(json.contains("private-id"));
+         assertTrue(json.contains("visible"));
+         assertFalse(SensitiveDataMasker.mask("account.id=private-id&name=visible").contains("private-id"));
+         assertTrue(SensitiveDataMasker.mask("accountXid=visible").contains("visible"));
+         assertFalse(SensitiveDataMasker.mask("X-API-Key: private header with spaces").contains("private"));
+         assertFalse(SensitiveDataMasker.maskParameters(Map.of("nationalId", "private-id")).contains("private-id"));
+         assertFalse(SensitiveDataMasker.mask("password=private-password").contains("private-password"));
+      }
+   }
    @Test
    void masksOptionalDiagnosticOutput() {
       java.io.ByteArrayOutputStream captured = new java.io.ByteArrayOutputStream();

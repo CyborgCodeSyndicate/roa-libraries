@@ -8,6 +8,8 @@ import java.io.OutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 
+import static io.cyborgcode.roa.api.config.ApiConfigHolder.getApiConfig;
+
 /**
  * Masks authentication material in diagnostic copies without changing requests or responses.
  *
@@ -19,13 +21,7 @@ public final class SensitiveDataMasker {
    private static final String MASK = "[REDACTED]";
    private static final Pattern HEADERS = Pattern.compile(
          "(?im)((?:authorization|proxy-authorization|cookie|set-cookie)\\s*[:=]\\s*)[^\\r\\n]*");
-   private static final Pattern FIELDS = Pattern.compile(
-         "(?i)([\"']?(?:password|passwd|secret|client_secret|access_token|refresh_token|token|_token"
-               + "|authorization|proxy-authorization|cookie|set-cookie)"
-               + "[\"']?\\s*[:=]\\s*)"
-               + "(\"(?:\\\\.|[^\"\\\\])*\"|'[^']*'|[^&\\r\\n,;}]+)");
-   private static final Pattern SENSITIVE_KEY = Pattern.compile(
-         "(?i).*(?:password|passwd|secret|token|authorization|cookie).*");
+   private static final String DEFAULT_NAMES = "password|passwd|secret|token|authorization|cookie";
 
    private SensitiveDataMasker() {
    }
@@ -41,7 +37,14 @@ public final class SensitiveDataMasker {
          return null;
       }
       String masked = HEADERS.matcher(content).replaceAll("$1" + MASK);
-      return FIELDS.matcher(masked).replaceAll("$1\"" + MASK + "\"");
+      String names = sensitiveNames();
+      Pattern headers = Pattern.compile("(?im)^([\\t ]*[\\w.-]*(?:" + names
+            + ")[\\w.-]*[\\t ]*:[\\t ]*)[^\\r\\n]*");
+      masked = headers.matcher(masked).replaceAll("$1" + MASK);
+      Pattern fields = Pattern.compile("(?i)([\"']?[\\w.-]*(?:" + names
+            + ")[\\w.-]*[\"']?\\s*[:=]\\s*)"
+            + "(\"(?:\\\\.|[^\"\\\\])*\"|'[^']*'|[^&\\r\\n,;}]+)");
+      return fields.matcher(masked).replaceAll("$1\"" + MASK + "\"");
    }
 
    /**
@@ -52,9 +55,23 @@ public final class SensitiveDataMasker {
     */
    public static String maskParameters(Map<?, ?> parameters) {
       Map<Object, Object> masked = new LinkedHashMap<>();
+      Pattern sensitiveKey = Pattern.compile("(?i)" + sensitiveNames());
       parameters.forEach((key, value) -> masked.put(key,
-            SENSITIVE_KEY.matcher(String.valueOf(key)).matches() ? MASK : value));
+            sensitiveKey.matcher(String.valueOf(key)).find() ? MASK : value));
       return masked.toString();
+   }
+
+   private static String sensitiveNames() {
+      StringBuilder names = new StringBuilder(DEFAULT_NAMES);
+      String[] additional = getApiConfig().sensitiveDataKeys();
+      if (additional != null) {
+         for (String key : additional) {
+            if (key != null && !key.isBlank()) {
+               names.append('|').append(Pattern.quote(key.trim()));
+            }
+         }
+      }
+      return names.toString();
    }
 
    /**
