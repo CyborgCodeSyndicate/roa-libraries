@@ -90,7 +90,6 @@ class DriverCreatorTest {
       when(config.getEventFiringDecorator()).thenReturn(null);
       when(provider.createOptions()).thenReturn(options);
       when(provider.createDriver(options)).thenReturn(webDriver);
-      mockWindowMaximizeChain(webDriver);
 
       WebDriver result = driverCreator.createDriver(config, provider);
 
@@ -100,6 +99,7 @@ class DriverCreatorTest {
       verify(provider).applyDefaultArguments(options);
       verify(provider).applyHeadlessArguments(options);
       verify(provider).createDriver(options);
+      verify(webDriver, never()).manage();
    }
 
    @Test

@@ -19,7 +19,7 @@ import static io.cyborgcode.roa.validator.core.AssertionTypes.CONTAINS_ALL;
 // TODO: EXAMPLE TEST — delete this class after reviewing.
 // This test is only an example of using ROA API capabilities
 @DB
-@DisplayName("EXAMPLE - Getting started DB test (delete me))
+@DisplayName("EXAMPLE - Getting started DB test (delete me)")
 public class GettingStartedDbTestBasic extends BaseQuest {
 
     @Test

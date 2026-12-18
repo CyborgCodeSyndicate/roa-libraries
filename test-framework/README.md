@@ -1644,7 +1644,7 @@ The framework uses the Owner library for configuration. Define these keys (via a
  Example `config.properties`:
  
  ```
- project.package=com.mycompany.automation
+ project.packages=com.mycompany.automation
  default.storage=DEFAULT_STORAGE
  test.env=qa
  ```

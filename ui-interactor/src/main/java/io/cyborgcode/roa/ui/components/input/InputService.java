@@ -119,6 +119,27 @@ public interface InputService extends Insertion, TableInsertion, TableFilter {
     */
    void insert(InputComponentType componentType, By inputFieldContainerLocator, String value);
 
+   /** Inserts a sensitive value into a container, redacting ROA input logs. */
+   default void insertSensitive(InputComponentType componentType, SmartWebElement container, SensitiveData value) {
+      value.runMasked(() -> insert(componentType, container, value.value()));
+   }
+
+   /** Inserts a sensitive value into a labeled container, redacting ROA input logs. */
+   default void insertSensitive(InputComponentType componentType, SmartWebElement container,
+                                String inputFieldLabel, SensitiveData value) {
+      value.runMasked(() -> insert(componentType, container, inputFieldLabel, value.value()));
+   }
+
+   /** Inserts a sensitive value into a labeled input, redacting ROA input logs. */
+   default void insertSensitive(InputComponentType componentType, String inputFieldLabel, SensitiveData value) {
+      value.runMasked(() -> insert(componentType, inputFieldLabel, value.value()));
+   }
+
+   /** Inserts a sensitive value by locator, redacting ROA input logs. */
+   default void insertSensitive(InputComponentType componentType, By locator, SensitiveData value) {
+      value.runMasked(() -> insert(componentType, locator, value.value()));
+   }
+
    /**
     * Clears the value from a specified container element using the default input component type.
     *

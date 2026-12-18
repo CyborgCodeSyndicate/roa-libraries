@@ -72,7 +72,7 @@ public class ChromeDriverProvider extends BaseDriverProvider<ChromeOptions> {
     */
    @Override
    public void applyHeadlessArguments(final ChromeOptions options) {
-      options.addArguments("--headless", "window-size=1920x1080", "--allow-insecure-localhost",
+      options.addArguments("--headless", "--window-size=1920,1080", "--allow-insecure-localhost",
             "--disable-dev-shm-usage");
    }
 

@@ -25,6 +25,17 @@ import org.aeonbits.owner.Config;
 public interface UiConfig extends PropertyConfig {
 
    /**
+    * Additional literal name fragments to redact in input reports, ignoring case.
+    * Built-in credential names remain sensitive.
+    *
+    * @return comma-separated additional sensitive names
+    */
+   @DefaultValue("")
+   @Key("reporting.sensitive.keys")
+   @Separator(",")
+   String[] sensitiveDataKeys();
+
+   /**
     * Retrieves the browser type used for UI testing.
     *
     * <p>Default: "CHROME"

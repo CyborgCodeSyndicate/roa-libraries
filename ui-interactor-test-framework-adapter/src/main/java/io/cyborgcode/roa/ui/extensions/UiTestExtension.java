@@ -7,7 +7,6 @@ import io.cyborgcode.roa.framework.exceptions.ServiceInitializationException;
 import io.cyborgcode.roa.framework.log.LogQuest;
 import io.cyborgcode.roa.framework.quest.Quest;
 import io.cyborgcode.roa.framework.quest.SuperQuest;
-import io.cyborgcode.roa.framework.storage.Storage;
 import io.cyborgcode.roa.framework.storage.StoreKeys;
 import io.cyborgcode.roa.ui.annotations.AuthenticateViaUi;
 import io.cyborgcode.roa.ui.annotations.InterceptRequests;
@@ -35,11 +34,14 @@ import java.nio.charset.StandardCharsets;
 import java.security.CodeSource;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.extension.AfterTestExecutionCallback;
 import org.junit.jupiter.api.extension.BeforeTestExecutionCallback;
@@ -52,8 +54,8 @@ import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.devtools.DevTools;
-import org.openqa.selenium.devtools.v148.network.Network;
-import org.openqa.selenium.devtools.v148.network.model.RequestId;
+import org.openqa.selenium.devtools.v158.network.Network;
+import org.openqa.selenium.devtools.v158.network.model.RequestId;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -193,35 +195,49 @@ public class UiTestExtension implements BeforeTestExecutionCallback, AfterTestEx
       WebDriver driver = unwrapDriver(artifact.getOriginal());
       if (driver instanceof ChromeDriver chromeDriver) {
          DevTools chromeDevTools = chromeDriver.getDevTools();
-         chromeDevTools.createSession();
+         chromeDevTools.createSessionIfThereIsNotOne(chromeDriver.getWindowHandle());
          chromeDevTools.send(Network.enable(Optional.empty(), Optional.empty(), Optional.empty(),
             Optional.empty(), Optional.empty()));
 
+         List<ApiResponse> responses = new CopyOnWriteArrayList<>();
+         quest.getStorage().sub(UI).put(RESPONSES, responses);
+
          Map<String, String> requestMethodMap = new ConcurrentHashMap<>();
+         Map<String, CompletableFuture<ApiResponse>> pendingResponses = new ConcurrentHashMap<>();
 
-
-         chromeDevTools.addListener(Network.requestWillBeSent(), event -> {
-            String method = event.getRequest().getMethod();
-            RequestId requestId = event.getRequestId();
-            requestMethodMap.put(requestId.toString(), method);
-         });
+         chromeDevTools.addListener(Network.requestWillBeSent(),
+            event -> requestMethodMap.put(event.getRequestId().toString(), event.getRequest().getMethod()));
 
          chromeDevTools.addListener(Network.responseReceived(), entry -> {
-            RequestId requestId = entry.getRequestId();
-            int statusCode = entry.getResponse().getStatus();
-            String method = requestMethodMap.get(requestId.toString());
             String url = entry.getResponse().getUrl();
-            ApiResponse response = new ApiResponse(url, method, statusCode);
-
-            if (checkUrl(urlsForIntercepting, url)) {
-               try {
-                  String body = chromeDevTools.send(Network.getResponseBody(entry.getRequestId())).getBody();
-                  response.setBody(body);
-               } catch (Exception e) {
-                  response.setBody("Error retrieving response body: " + e.getMessage());
-               }
+            String method = requestMethodMap.remove(entry.getRequestId().toString());
+            ApiResponse response = new ApiResponse(url, method, entry.getResponse().getStatus());
+            if (!checkUrl(urlsForIntercepting, url)) {
+               addResponse(responses, response);
             }
-            addResponseInStorage(quest.getStorage(), response);
+            pendingResponses.computeIfAbsent(entry.getRequestId().toString(), key -> new CompletableFuture<>())
+               .complete(response);
+         });
+
+         // Observe completed responses without changing Fetch interception owned by HTTP authentication.
+         chromeDevTools.addListener(Network.loadingFinished(), finished -> {
+            String requestId = finished.getRequestId().toString();
+            CompletableFuture<ApiResponse> headers =
+               pendingResponses.computeIfAbsent(requestId, key -> new CompletableFuture<>());
+            headers.thenAccept(response -> {
+               pendingResponses.remove(requestId, headers);
+               if (checkUrl(urlsForIntercepting, response.getUrl())) {
+                  response.setBody(readResponseBody(chromeDevTools, finished.getRequestId()));
+                  addResponse(responses, response);
+               }
+            });
+         });
+         chromeDevTools.addListener(Network.loadingFailed(), failed -> {
+            CompletableFuture<ApiResponse> headers = pendingResponses.remove(failed.getRequestId().toString());
+            if (headers != null) {
+               headers.cancel(false);
+            }
+            requestMethodMap.remove(failed.getRequestId().toString());
          });
       } else {
          throw new IllegalArgumentException("Intercepting Backend Requests is only acceptable with Chrome browser");
@@ -268,15 +284,22 @@ public class UiTestExtension implements BeforeTestExecutionCallback, AfterTestEx
    }
 
 
-   private static void addResponseInStorage(Storage storage, ApiResponse apiResponse) {
-      List<ApiResponse> responses = storage.sub(UI).get(RESPONSES, new ParameterizedTypeReference<>() {
-      });
-      if (responses == null) {
-         responses = new ArrayList<>();
+   private static String readResponseBody(DevTools devTools,
+                                                RequestId requestId) {
+      try {
+         Network.GetResponseBodyResponse body = devTools.send(Network.getResponseBody(requestId));
+         if (body.getBody() != null && Boolean.TRUE.equals(body.getBase64Encoded())) {
+            return new String(Base64.getDecoder().decode(body.getBody()), StandardCharsets.UTF_8);
+         }
+         return body.getBody();
+      } catch (Exception e) {
+         return "Error retrieving response body: " + e.getMessage();
       }
-      responses.add(apiResponse);
-      storage.sub(UI).put(RESPONSES, responses);
+   }
 
+
+   private static void addResponse(List<ApiResponse> responses, ApiResponse apiResponse) {
+      responses.add(apiResponse);
       LogUi.extended("Response added to storage: URL={}, Status={}", apiResponse.getUrl(), apiResponse.getStatus());
    }
 
@@ -297,6 +320,9 @@ public class UiTestExtension implements BeforeTestExecutionCallback, AfterTestEx
     */
    @Override
    public void afterTestExecution(ExtensionContext context) {
+      if (context.getStore(ExtensionContext.Namespace.GLOBAL).get(StoreKeys.QUEST) == null) {
+         return;
+      }
       ApplicationContext appCtx = SpringExtension.getApplicationContext(context);
       DecoratorsFactory decoratorsFactory = appCtx.getBean(DecoratorsFactory.class);
       SmartWebDriver smartWebDriver = getSmartWebDriver(decoratorsFactory, context);
@@ -304,9 +330,9 @@ public class UiTestExtension implements BeforeTestExecutionCallback, AfterTestEx
       if (context.getExecutionException().isEmpty() && getUiFrameworkConfig().makeScreenshotOnPassedTest()) {
          takeScreenshot(driver, context.getDisplayName());
       }
-      List<ApiResponse> responses = getSuperQuest(context).getStorage().sub(UI).getAllByClass(RESPONSES,
-         ApiResponse.class);
-      if (!responses.isEmpty()) {
+      List<ApiResponse> responses = getSuperQuest(context).getStorage().sub(UI)
+         .get(RESPONSES, new ParameterizedTypeReference<>() {});
+      if (responses != null && !responses.isEmpty()) {
          String formattedResponses = ResponseFormatter.formatResponses(responses);
          Allure.addAttachment("Intercepted Requests", "text/html",
             new ByteArrayInputStream(formattedResponses.getBytes(StandardCharsets.UTF_8)), ".html");
@@ -329,6 +355,10 @@ public class UiTestExtension implements BeforeTestExecutionCallback, AfterTestEx
    public void handleTestExecutionException(ExtensionContext context, Throwable throwable) throws Throwable {
       LogUi.error("Unhandled exception during UI test execution ({}).",
          context.getDisplayName(), throwable);
+
+      if (context.getStore(ExtensionContext.Namespace.GLOBAL).get(StoreKeys.QUEST) == null) {
+         throw throwable;
+      }
 
       ApplicationContext appCtx = SpringExtension.getApplicationContext(context);
       DecoratorsFactory decoratorsFactory = appCtx.getBean(DecoratorsFactory.class);
@@ -459,7 +489,13 @@ public class UiTestExtension implements BeforeTestExecutionCallback, AfterTestEx
 
    private static SmartWebDriver getSmartWebDriver(DecoratorsFactory decoratorsFactory, ExtensionContext context) {
       Quest quest = (Quest) context.getStore(ExtensionContext.Namespace.GLOBAL).get(StoreKeys.QUEST);
+      if (quest == null) {
+         throw new UiInteractionException("UI Quest is unavailable");
+      }
       SuperQuest superQuest = decoratorsFactory.decorate(quest, SuperQuest.class);
+      if (superQuest == null) {
+         throw new UiInteractionException("UI Quest decoration is unavailable");
+      }
       return superQuest.artifact(UiServiceFluent.class, SmartWebDriver.class);
    }
 

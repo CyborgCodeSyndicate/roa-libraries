@@ -3,12 +3,14 @@ package io.cyborgcode.roa.ui.service.fluent;
 import io.cyborgcode.roa.framework.storage.Storage;
 import io.cyborgcode.roa.ui.components.base.ComponentType;
 import io.cyborgcode.roa.ui.components.input.InputService;
+import io.cyborgcode.roa.ui.components.input.SensitiveData;
 import io.cyborgcode.roa.ui.insertion.Insertion;
 import io.cyborgcode.roa.ui.selenium.InputUiElement;
 import io.cyborgcode.roa.ui.selenium.smart.SmartWebDriver;
 import io.qameta.allure.Allure;
 import org.assertj.core.api.Assertions;
 import org.openqa.selenium.By;
+import java.util.Objects;
 
 import static io.cyborgcode.roa.ui.storage.StorageKeysUi.UI;
 
@@ -56,11 +58,36 @@ public class InputServiceFluent<T extends UiServiceFluent<?>> implements Inserti
     * @return The UI service fluent instance for method chaining.
     */
    public T insert(final InputUiElement element, final String value) {
-      Allure.step("[UI - Input] Insert value '" + value + "' into input element: " + element);
+      if (value != null && isSensitive(element)) {
+         return SensitiveData.of(value).callMasked(() -> performInsert(element, value));
+      }
+      return performInsert(element, value);
+   }
+
+   private T performInsert(final InputUiElement element, final String value) {
+      Allure.step("[UI - Input] Insert value '" + SensitiveData.forReport(value)
+            + "' into input element: " + element);
       element.before().accept(driver);
       inputService.insert(element.componentType(), element.locator(), value);
       element.after().accept(driver);
       return uiServiceFluent;
+   }
+
+   /**
+    * Inserts an explicitly sensitive value while redacting both Allure and ROA input logs.
+    * The distinct method name preserves existing calls that insert a null String.
+    *
+    * @param element the input element
+    * @param value the sensitive value
+    * @return the UI service fluent instance
+    */
+   public T insertSensitive(final InputUiElement element, final SensitiveData value) {
+      return value.callMasked(() -> performInsert(element, value.value()));
+   }
+
+   private boolean isSensitive(InputUiElement element) {
+      return SensitiveData.isSensitive(element.enumImpl().name())
+            || SensitiveData.isSensitive(String.valueOf(element.locator()));
    }
 
    /**
@@ -112,11 +139,22 @@ public class InputServiceFluent<T extends UiServiceFluent<?>> implements Inserti
     * @return The UI service fluent instance for method chaining.
     */
    public T validateValue(final InputUiElement element, String expectedValue, boolean soft) {
-      Allure.step("[UI - Input] Validate value of input element: " + element + " is equal to: " + expectedValue);
+      boolean sensitive = isSensitive(element)
+            || !Objects.equals(expectedValue, SensitiveData.forReport(expectedValue));
+      Allure.step("[UI - Input] Validate value of input element: " + element + " is equal to: "
+            + (sensitive && expectedValue != null ? "[REDACTED]" : expectedValue));
       element.before().accept(driver);
       String value = inputService.getValue(element.componentType(), element.locator());
       element.after().accept(driver);
       storage.sub(UI).put(element.enumImpl(), value);
+      if (sensitive) {
+         if (soft) {
+            return (T) uiServiceFluent.validate(softAssertions -> softAssertions
+                  .assertThat(Objects.equals(value, expectedValue)).as("Validating sensitive Input value").isTrue());
+         }
+         return (T) uiServiceFluent.validate(() -> Assertions.assertThat(Objects.equals(value, expectedValue))
+               .as("Validating sensitive Input value").isTrue());
+      }
       if (soft) {
          return (T) uiServiceFluent.validate(
                softAssertions -> softAssertions.assertThat(value).as("Validating Input value")
