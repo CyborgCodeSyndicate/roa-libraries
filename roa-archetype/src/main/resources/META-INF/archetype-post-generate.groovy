@@ -279,13 +279,13 @@ if (isAiCommons) {
              if (aiFile.exists()) {
                 aiFile.renameTo(originalFile)
                 
-                def text = originalFile.text
+                def text = originalFile.getText("UTF-8")
                 def aiClassName = aiFile.name.replace('.java', '')
                 def originalClassName = originalFile.name.replace('.java', '')
                 
                 text = text.replaceAll(aiClassName, originalClassName)
                 
-                originalFile.text = text
+                originalFile.setText(text, "UTF-8")
                 println "  Swapped AI skeleton: ${originalFile.name}"
              }
         } else {
@@ -345,8 +345,8 @@ Closure selectTestVariant = { String baseName, String basicName, String advanced
 
         if (basicFile.exists()) {
             basicFile.renameTo(baseFile)
-            def text = baseFile.text.replaceAll(basicClass, targetClass)
-            baseFile.text = text
+            def text = baseFile.getText("UTF-8").replaceAll(basicClass, targetClass)
+            baseFile.setText(text, "UTF-8")
             println "  Selected basic test: ${baseFile}"
         }
     } else {
@@ -354,8 +354,8 @@ Closure selectTestVariant = { String baseName, String basicName, String advanced
 
         if (advancedFile.exists()) {
             advancedFile.renameTo(baseFile)
-            def text = baseFile.text.replaceAll(advancedClass, targetClass)
-            baseFile.text = text
+            def text = baseFile.getText("UTF-8").replaceAll(advancedClass, targetClass)
+            baseFile.setText(text, "UTF-8")
             println "  Selected advanced test: ${baseFile}"
         }
     }
@@ -432,8 +432,8 @@ if (!testDataTemplateFile.exists()) {
     return
 }
 
-def configTemplateContent = configTemplateFile.text
-def testDataTemplateContent = testDataTemplateFile.text
+def configTemplateContent = configTemplateFile.getText("UTF-8")
+def testDataTemplateContent = testDataTemplateFile.getText("UTF-8")
 
 def envList = environmentsRaw.split(',')*.trim().findAll { it }
 def urlList = baseUrlsRaw.split(',')*.trim()
@@ -446,16 +446,16 @@ Closure generateConfigFile = { File targetFile, String baseUrl ->
             .replaceFirst(/headless=.*/, "headless=${request.properties['headless'] ?: 'true'}")
             .replace('${package}', packageName)
             .replace('${baseUrl}', baseUrl ?: 'https://example.com')
-    targetFile.text = processedTemplate
+    targetFile.setText(processedTemplate, "UTF-8")
     println "  Created: ${targetFile.name} with baseUrl: ${baseUrl ?: 'https://example.com'}"
 }
 
 Closure generateTestDataFile = { File targetFile ->
     if (isAiCommons) {
-        targetFile.text = "" // Empty file for AI mode
+        targetFile.setText("", "UTF-8") // Empty file for AI mode
         println "  Created empty test_data file (AI mode): ${targetFile.name}"
     } else {
-        targetFile.text = testDataTemplateContent
+        targetFile.setText(testDataTemplateContent, "UTF-8")
         println "  Created: ${targetFile.name}"
     }
 }
@@ -485,7 +485,7 @@ if (envList && envList.size() > 0) {
 
 def generatedPom = new File(rootDir, "pom.xml")
 if (generatedPom.exists()) {
-    def pomText = generatedPom.text
+    def pomText = generatedPom.getText("UTF-8")
     def hasEnvs = envList && envList.size() > 0
     
     def configVal = hasEnvs ? "config-${envList[0].toLowerCase()}" : "config"
@@ -529,7 +529,7 @@ if (generatedPom.exists()) {
         }
     }
     
-    generatedPom.text = pomText
+    generatedPom.setText(pomText, "UTF-8")
     println "  Updated pom.xml properties and profiles (Envs: ${hasEnvs})"
 }
 
@@ -559,7 +559,7 @@ if (systemPropsFile.exists()) {
     newSysProps.append("log4j2.scriptEnableLanguages=javascript\n")
     newSysProps.append("extended.logging=false\n")
 
-    systemPropsFile.text = newSysProps.toString()
+    systemPropsFile.setText(newSysProps.toString(), "UTF-8")
     println "  Updated system.properties content"
 }
 

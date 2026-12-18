@@ -7,6 +7,7 @@ import io.cyborgcode.roa.framework.base.BaseQuest;
 import io.cyborgcode.roa.framework.quest.Quest;
 import io.cyborgcode.roa.validator.core.Assertion;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.DisplayName;
 import ${package}.api.authentication.ExampleCredentials;
 import ${package}.api.authentication.ExampleAuthenticationClient;
 
@@ -19,7 +20,7 @@ import static org.apache.http.HttpStatus.SC_OK;
 // TODO: EXAMPLE TEST — delete this class after reviewing.
 // This test is only an example of using ROA API capabilities
 @API
-@DisplayName("EXAMPLE - Getting started DB test (delete me))
+@DisplayName("EXAMPLE - Getting started API test (delete me)")
 public class GettingStartedApiTestBasic extends BaseQuest {
 
     @Test

@@ -782,7 +782,7 @@ Best practices:
 Override either bean in your Spring test context if you need custom driver options or validators.
 
 **Framework configuration (`config.properties` / `system.properties`):**
-- inherits all keys from `ui-interactor` (browser.type, headless, wait.duration.in.seconds, project.package, component default types).
+- inherits all keys from `ui-interactor` (browser.type, headless, wait.duration.in.seconds, project.packages, component default types).
 - adds `screenshot.on.passed.test` (boolean, default `false`) through `UiFrameworkConfig` to opt-in screenshots on successful tests.
 
 ---
