@@ -8,13 +8,16 @@ import org.aeonbits.owner.Config;
  * Configuration interface for database connection settings.
  *
  * <p>This interface uses the OWNER library to load database configuration properties
- * from system properties or a specified configuration file.
+ * from system properties, environment variables or a specified configuration file.
+ * Values in the file can reference environment variables, for example
+ * {@code db.default.password=${MY_DB_PASSWORD}}. A referenced variable that is not set
+ * resolves to an empty string.
  *
  * @author Cyborg Code Syndicate 💍👨💻
  */
 @ConfigSource("db-config")
 @Config.LoadPolicy(Config.LoadType.MERGE)
-@Config.Sources({"system:properties", "classpath:${db.config.file}.properties"})
+@Config.Sources({"system:properties", "system:env", "classpath:${db.config.file}.properties"})
 public interface DbConfig extends PropertyConfig {
 
    /**

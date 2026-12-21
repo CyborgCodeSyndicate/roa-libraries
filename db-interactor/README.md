@@ -375,6 +375,7 @@ Before using **`db-interactor`**, you need to provide database configuration via
 `DbConfig` is resolved from:
 
 - JVM system properties
+- Environment variables
 - A `.properties` file on the classpath whose **base name** is given by `db.config.file`
 
 Typical setup:
@@ -391,7 +392,7 @@ Typical setup:
 
 </details>
 
-`db-interactor` will then load `classpath:db-config.properties` plus any system properties.
+`db-interactor` will then load `classpath:db-config.properties` plus any system properties and environment variables.
 
 #### 2.2 PostgreSQL configuration example
 
@@ -460,6 +461,18 @@ db.default.password=
 ```bash
 -Ddb.default.host=staging-db.example.com
 -Ddb.default.password=staging-secret
+```
+
+</details>
+
+- **Environment variables** can be referenced from the properties file, so credentials stay out of source control. A referenced variable that is not set resolves to an empty string:
+
+<details>
+<summary>Read credentials from environment variables</summary>
+
+```properties
+db.default.username=${MY_DB_USER}
+db.default.password=${MY_DB_PASSWORD}
 ```
 
 </details>

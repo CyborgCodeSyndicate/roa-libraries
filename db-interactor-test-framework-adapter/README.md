@@ -278,7 +278,7 @@ This adapter does not introduce new Owner keys.
 It reuses `DbConfig` from `db-interactor` and primarily needs your project packages for reflection  
 (e.g., to locate `DbHookFlow` enums and `DbType` implementations).
 
-**Load order:** system properties + `classpath:${db.config.file}.properties`
+**Load order:** system properties + environment variables + `classpath:${db.config.file}.properties`
 
 <details>
 <summary>Properties example</summary>
