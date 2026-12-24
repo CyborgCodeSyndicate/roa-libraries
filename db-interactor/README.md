@@ -853,7 +853,7 @@ public class DbTestSupport {
 </details>
 
 <details>
-<summary>Example: Use DatabaseService helper in tests</summary>
+<summary>Example: Use DatabaseService in a standalone test class</summary>
 
 ```java
 import org.junit.jupiter.api.Test;
@@ -875,6 +875,7 @@ class UserDatabaseTests {
         System.out.println("User: " + response.rows());
     }
     
+    // Only for a standalone class with no other users of the shared connections.
     @AfterAll
     static void tearDown() {
         DbTestSupport.cleanup();
@@ -1437,7 +1438,7 @@ connector.closeConnections();
 
 **Best practices:**
 
-- Use `@AfterAll` in tests to close connections
+- With the `@DB` adapter, JUnit closes shared connections at the end of the run. For standalone use, call `closeConnections()` after the last user finishes.
 - For long-running apps, consider connection timeout settings
 - Monitor open connections via database admin tools
 

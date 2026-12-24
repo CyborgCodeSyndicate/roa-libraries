@@ -107,7 +107,7 @@ The **db-interactor-test-framework-adapter** layers **test-facing ergonomics** o
 
 | Class | Responsibility | Key methods | Used by |
 |---|---|---|---|
-| `DbTestExtension` | JUnit 5 `AfterAllCallback` that closes all database connections after test class execution. | `afterAll(ExtensionContext)` | `@DB` annotation |
+| `DbTestExtension` | Registers shared connection cleanup for the end of the JUnit Jupiter run. | `afterAll(ExtensionContext)` | `@DB` annotation |
 | `DbHookExtension` | JUnit 5 extension (`BeforeAllCallback`, `AfterAllCallback`) that discovers and executes `@DbHook` flows. | `beforeAll(ExtensionContext)`, `afterAll(ExtensionContext)` | `@DB` annotation |
 
 ---
@@ -218,7 +218,8 @@ sequenceDiagram
     DB-->>Svc: rows (QueryResponse)
     Svc-->>Fluent: QueryResponse (Allure attachments)
     Test->>HookEx: AFTER class hooks (@DbHook when=AFTER)
-    Ext-->>DB: close all connections (after all tests)
+    Ext->>Ext: register cleanup once in the JUnit root store
+    Ext-->>DB: close shared connections when the root store closes
 ```
 
 </details>
@@ -226,7 +227,7 @@ sequenceDiagram
 #### Test Bootstrap & JUnit Integration
 - **@DB annotation** registers JUnit 5 extensions: `DbTestExtension`, `DbHookExtension`.
 - **DbTestFrameworkAutoConfiguration** marks Allure beans as `@Primary` and scans `io.cyborgcode.roa.db`.
-- **DbTestExtension.afterAll()** retrieves `BaseDbConnectorService` from Spring context and closes all DB connections after the test class execution completes.
+- **DbTestExtension.afterAll()** registers one cleanup action in the JUnit Jupiter root store. Connections remain available to other classes until the run ends. JUnit then calls `BaseDbConnectorService.closeConnections()`.
 - **DbHookExtension.beforeAll()/afterAll()** discovers `@DbHook` annotations on the test class, resolves enum-based `DbHookFlow` implementations via reflection, and executes them based on `when` (BEFORE/AFTER) and `order` attributes.
 
 #### Fluent Query & Storage
