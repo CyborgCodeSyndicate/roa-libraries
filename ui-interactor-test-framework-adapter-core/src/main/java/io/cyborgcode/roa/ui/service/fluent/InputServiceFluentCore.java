@@ -6,6 +6,7 @@ import io.cyborgcode.roa.ui.components.input.InputServiceCore;
 import io.cyborgcode.roa.ui.elements.InputUiElementCore;
 import io.qameta.allure.Allure;
 import org.assertj.core.api.Assertions;
+import java.util.function.Supplier;
 
 import static io.cyborgcode.roa.ui.storage.StorageKeysUi.UI;
 
@@ -21,18 +22,24 @@ public class InputServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
    private final InputServiceCore<E, L> inputService;
    private final T uiServiceFluent;
    private final Storage storage;
-   private final D driver;
+   private final Supplier<D> driverLookup;
 
    public InputServiceFluentCore(T uiServiceFluent, Storage storage, InputServiceCore<E, L> inputService,
                                  D webDriver) {
+      this(uiServiceFluent, storage, inputService, () -> webDriver);
+   }
+
+   protected InputServiceFluentCore(T uiServiceFluent, Storage storage, InputServiceCore<E, L> inputService,
+                                    Supplier<D> driverLookup) {
       this.inputService = inputService;
       this.uiServiceFluent = uiServiceFluent;
       this.storage = storage;
-      driver = webDriver;
+      this.driverLookup = driverLookup;
    }
 
    public T insert(final InputUiElementCore<L, D> element, final String value) {
       Allure.step("[UI - Input] Insert value '" + value + "' into input element: " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       inputService.insert(element.componentType(), element.locator(), value);
       element.after().accept(driver);
@@ -41,6 +48,7 @@ public class InputServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
 
    public T clear(final InputUiElementCore<L, D> element) {
       Allure.step("[UI - Input] Clear input element: " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       inputService.clear(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -49,6 +57,7 @@ public class InputServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
 
    public T getValue(final InputUiElementCore<L, D> element) {
       Allure.step("[UI - Input] Get value from input element: " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       String value = inputService.getValue(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -62,6 +71,7 @@ public class InputServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
 
    public T validateValue(final InputUiElementCore<L, D> element, String expectedValue, boolean soft) {
       Allure.step("[UI - Input] Validate value of input element: " + element + " is equal to: " + expectedValue);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       String value = inputService.getValue(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -79,6 +89,7 @@ public class InputServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
 
    public T isEnabled(final InputUiElementCore<L, D> element) {
       Allure.step("[UI - Input] Check if input element is enabled: " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean enabled = inputService.isEnabled(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -97,6 +108,7 @@ public class InputServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
    private T validateIsEnabled(final InputUiElementCore<L, D> element, boolean shouldBeEnabled, boolean soft) {
       Allure.step(
             "[UI - Input] Validate if input element " + element + " is " + (shouldBeEnabled ? "enabled" : "disabled"));
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean enabled = inputService.isEnabled(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -139,6 +151,7 @@ public class InputServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
 
    public T getErrorMessage(final InputUiElementCore<L, D> element) {
       Allure.step("[UI - Input] Get error message for input element: " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       String errorMessage = inputService.getErrorMessage(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -153,6 +166,7 @@ public class InputServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
    public T validateErrorMessage(final InputUiElementCore<L, D> element, String expectedMessage, boolean soft) {
       Allure.step(
             "[UI - Input] Validate error message for input element: " + element + " is equal to: " + expectedMessage);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       String errorMessage = inputService.getErrorMessage(element.componentType(), element.locator());
       element.after().accept(driver);

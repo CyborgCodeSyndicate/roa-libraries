@@ -7,6 +7,7 @@ import io.cyborgcode.roa.ui.elements.ListUiElementCore;
 import io.qameta.allure.Allure;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Supplier;
 import org.assertj.core.api.Assertions;
 
 import static io.cyborgcode.roa.ui.storage.StorageKeysUi.UI;
@@ -24,18 +25,24 @@ public class ListServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L,
    private final ItemListServiceCore<E, L> itemListService;
    private final T uiServiceFluent;
    private final Storage storage;
-   private final D driver;
+   private final Supplier<D> driverLookup;
 
    public ListServiceFluentCore(T uiServiceFluent, Storage storage, ItemListServiceCore<E, L> itemListService,
                                 D webDriver) {
+      this(uiServiceFluent, storage, itemListService, () -> webDriver);
+   }
+
+   protected ListServiceFluentCore(T uiServiceFluent, Storage storage, ItemListServiceCore<E, L> itemListService,
+                                   Supplier<D> driverLookup) {
       this.itemListService = itemListService;
       this.uiServiceFluent = uiServiceFluent;
       this.storage = storage;
-      driver = webDriver;
+      this.driverLookup = driverLookup;
    }
 
    public T select(final ListUiElementCore<L, D> element, final String... values) {
       Allure.step("[UI - List] Select values from list: " + Arrays.toString(values));
+      D driver = driverLookup.get();
       element.before().accept(driver);
       itemListService.select(element.componentType(), element.locator(), values);
       element.after().accept(driver);
@@ -44,6 +51,7 @@ public class ListServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L,
 
    public T deSelect(final ListUiElementCore<L, D> element, final String... values) {
       Allure.step("[UI - List] Deselect values from list: " + Arrays.toString(values));
+      D driver = driverLookup.get();
       element.before().accept(driver);
       itemListService.deSelect(element.componentType(), element.locator(), values);
       element.after().accept(driver);
@@ -52,6 +60,7 @@ public class ListServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L,
 
    public T areSelected(final ListUiElementCore<L, D> element, final String... values) {
       Allure.step("[UI - List] Check if values are selected in the list: " + Arrays.toString(values));
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean selected = itemListService.areSelected(element.componentType(), element.locator(), values);
       element.after().accept(driver);
@@ -71,6 +80,7 @@ public class ListServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L,
 
    private T validateAreSelected(final ListUiElementCore<L, D> element, boolean shouldBeSelected, boolean soft,
                                  final String... values) {
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean selected = itemListService.areSelected(element.componentType(), element.locator(), values);
       element.after().accept(driver);
@@ -115,6 +125,7 @@ public class ListServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L,
 
    public T isSelected(final ListUiElementCore<L, D> element, final String value) {
       Allure.step("[UI - List] Check if value is selected in the list: " + value);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean selected = itemListService.areSelected(element.componentType(), element.locator(), value);
       element.after().accept(driver);
@@ -144,6 +155,7 @@ public class ListServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L,
 
    public T areEnabled(final ListUiElementCore<L, D> element, final String... values) {
       Allure.step("[UI - List] Check if values are enabled in the list: " + Arrays.toString(values));
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean enabled = itemListService.areEnabled(element.componentType(), element.locator(), values);
       element.after().accept(driver);
@@ -163,6 +175,7 @@ public class ListServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L,
 
    private T validateAreEnabled(final ListUiElementCore<L, D> element, boolean shouldBeEnabled, boolean soft,
                                 final String... values) {
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean enabled = itemListService.areEnabled(element.componentType(), element.locator(), values);
       element.after().accept(driver);
@@ -207,6 +220,7 @@ public class ListServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L,
 
    public T isEnabled(final ListUiElementCore<L, D> element, final String value) {
       Allure.step("[UI - List] Check if the specified value is enabled");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean enabled = itemListService.areEnabled(element.componentType(), element.locator(), value);
       element.after().accept(driver);
@@ -236,6 +250,7 @@ public class ListServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L,
 
    public T areVisible(final ListUiElementCore<L, D> element, final String... values) {
       Allure.step("[UI - List] Check if the specified values are visible");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean visible = itemListService.areVisible(element.componentType(), element.locator(), values);
       element.after().accept(driver);
@@ -255,6 +270,7 @@ public class ListServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L,
 
    private T validateAreVisible(final ListUiElementCore<L, D> element, boolean shouldBeVisible, boolean soft,
                                 final String... values) {
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean visible = itemListService.areVisible(element.componentType(), element.locator(), values);
       element.after().accept(driver);
@@ -299,6 +315,7 @@ public class ListServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L,
 
    public T isVisible(final ListUiElementCore<L, D> element, final String value) {
       Allure.step("[UI - List] Check if the specified value is visible");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean visible = itemListService.areVisible(element.componentType(), element.locator(), value);
       element.after().accept(driver);
@@ -328,6 +345,7 @@ public class ListServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L,
 
    public T getSelected(final ListUiElementCore<L, D> element) {
       Allure.step("[UI - List] Retrieve selected items from the list");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       List<String> selectedItems = itemListService.getSelected(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -348,6 +366,7 @@ public class ListServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L,
 
    private T validateSelectedItems(final ListUiElementCore<L, D> element, boolean shouldBeSelected, boolean soft,
                                    final String... expectedValues) {
+      D driver = driverLookup.get();
       element.before().accept(driver);
       List<String> selectedItems = itemListService.getSelected(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -393,6 +412,7 @@ public class ListServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L,
 
    public T getAll(final ListUiElementCore<L, D> element) {
       Allure.step("[UI - List] Retrieve all items from the list");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       List<String> allItems = itemListService.getAll(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -407,6 +427,7 @@ public class ListServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L,
 
    public T validateAllItems(final ListUiElementCore<L, D> element, boolean soft, final String... expectedValues) {
       Allure.step("[UI - List] Validate that all expected items are present in the list");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       List<String> allItems = itemListService.getAll(element.componentType(), element.locator());
       element.after().accept(driver);

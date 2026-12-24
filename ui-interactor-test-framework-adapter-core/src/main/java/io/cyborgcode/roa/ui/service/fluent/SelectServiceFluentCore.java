@@ -8,6 +8,7 @@ import io.cyborgcode.roa.ui.util.strategy.Strategy;
 import io.qameta.allure.Allure;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Supplier;
 import org.assertj.core.api.Assertions;
 
 import static io.cyborgcode.roa.ui.storage.StorageKeysUi.UI;
@@ -26,19 +27,25 @@ public class SelectServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
    private final SelectServiceCore<E, L> selectService;
    private final T uiServiceFluent;
    private final Storage storage;
-   private final D driver;
+   private final Supplier<D> driverLookup;
 
    public SelectServiceFluentCore(T uiServiceFluent, Storage storage, SelectServiceCore<E, L> selectService,
                                   D webDriver) {
+      this(uiServiceFluent, storage, selectService, () -> webDriver);
+   }
+
+   protected SelectServiceFluentCore(T uiServiceFluent, Storage storage, SelectServiceCore<E, L> selectService,
+                                     Supplier<D> driverLookup) {
       this.selectService = selectService;
       this.uiServiceFluent = uiServiceFluent;
       this.storage = storage;
-      driver = webDriver;
+      this.driverLookup = driverLookup;
    }
 
    public T selectOptions(final SelectUiElementCore<L, D> element, final String... values) {
       Allure.step("[UI - Select] Selecting multiple options in dropdown: " + element.enumImpl() + " (Values: "
             + Arrays.toString(values) + ")");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       selectService.selectOptions(element.componentType(), element.locator(), values);
       element.after().accept(driver);
@@ -48,6 +55,7 @@ public class SelectServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
    public T selectOptions(final SelectUiElementCore<L, D> element, final Strategy strategy) {
       Allure.step(
             "[UI - Select] Selecting option in dropdown: " + element.enumImpl() + " (Strategy: " + strategy + ")");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       selectService.selectOptions(element.componentType(), element.locator(), strategy);
       element.after().accept(driver);
@@ -56,6 +64,7 @@ public class SelectServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
 
    public T selectOption(final SelectUiElementCore<L, D> element, final String value) {
       Allure.step("[UI - Select] Selecting option in dropdown: " + element.enumImpl() + " (Value: " + value + ")");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       selectService.selectOptions(element.componentType(), element.locator(), value);
       element.after().accept(driver);
@@ -64,6 +73,7 @@ public class SelectServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
 
    public T getAvailableOptions(final SelectUiElementCore<L, D> element) {
       Allure.step("[UI - Select] Retrieving available options in dropdown: " + element.enumImpl());
+      D driver = driverLookup.get();
       element.before().accept(driver);
       List<String> availableOptions = selectService.getAvailableOptions(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -79,6 +89,7 @@ public class SelectServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
                                      final String... expectedValues) {
       Allure.step("[UI - Select] Validating available options in dropdown: " + element.enumImpl() + " (Soft: "
             + soft + ", Expected Values: " + Arrays.toString(expectedValues) + ")");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       List<String> availableOptions = selectService.getAvailableOptions(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -105,6 +116,7 @@ public class SelectServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
                                      final int expectedValuesCount) {
       Allure.step("[UI - Select] Validating number of available options in dropdown: " + element.enumImpl()
             + " (Soft: " + soft + ", Expected Count: " + expectedValuesCount + ")");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       List<String> availableOptions = selectService.getAvailableOptions(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -125,6 +137,7 @@ public class SelectServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
 
    public T getSelectedOptions(final SelectUiElementCore<L, D> element) {
       Allure.step("[UI - Select] Retrieving selected options in dropdown: " + element.enumImpl());
+      D driver = driverLookup.get();
       element.before().accept(driver);
       List<String> selectedOptions = selectService.getSelectedOptions(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -140,6 +153,7 @@ public class SelectServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
                                     final String... expectedValues) {
       Allure.step("[UI - Select] Validating selected options in dropdown: " + element.enumImpl()
             + " (Soft: " + soft + ", Expected Values: " + Arrays.toString(expectedValues) + ")");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       List<String> selectedOptions = selectService.getSelectedOptions(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -160,6 +174,7 @@ public class SelectServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
 
    public T isOptionVisible(final SelectUiElementCore<L, D> element, final String value) {
       Allure.step("[UI - Select] Checking if option " + value + " is visible in select element " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean visibleOption = selectService.isOptionVisible(element.componentType(), element.locator(), value);
       element.after().accept(driver);
@@ -186,6 +201,7 @@ public class SelectServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
    private T validateIsVisible(final SelectUiElementCore<L, D> element, boolean shouldBeVisible, String value,
                                boolean soft) {
       Allure.step("[UI - Select] Validating visibility of option " + value + " in select element " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean visible = selectService.isOptionVisible(element.componentType(), element.locator(), value);
       element.after().accept(driver);
@@ -220,6 +236,7 @@ public class SelectServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
 
    public T isOptionEnabled(final SelectUiElementCore<L, D> element, final String value) {
       Allure.step("[UI - Select] Checking if option " + value + " is enabled in select element " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean enabledOption = selectService.isOptionEnabled(element.componentType(), element.locator(), value);
       element.after().accept(driver);
@@ -247,6 +264,7 @@ public class SelectServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
                                boolean soft) {
       Allure.step("[UI - Select] Validating whether option " + value + " is "
             + (shouldBeEnabled ? "enabled" : "disabled") + " in select element " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean enabled = selectService.isOptionEnabled(element.componentType(), element.locator(), value);
       element.after().accept(driver);

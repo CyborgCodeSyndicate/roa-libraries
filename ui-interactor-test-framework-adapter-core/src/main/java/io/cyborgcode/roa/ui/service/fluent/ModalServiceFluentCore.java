@@ -6,6 +6,7 @@ import io.cyborgcode.roa.ui.components.modal.ModalServiceCore;
 import io.cyborgcode.roa.ui.elements.ModalUiElementCore;
 import io.qameta.allure.Allure;
 import org.assertj.core.api.Assertions;
+import java.util.function.Supplier;
 
 import static io.cyborgcode.roa.ui.storage.StorageKeysUi.UI;
 
@@ -22,18 +23,24 @@ public class ModalServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
    private final ModalServiceCore<E, L> modalService;
    private final T uiServiceFluent;
    private final Storage storage;
-   private final D driver;
+   private final Supplier<D> driverLookup;
 
    public ModalServiceFluentCore(T uiServiceFluent, Storage storage, ModalServiceCore<E, L> modalService,
                                  D webDriver) {
+      this(uiServiceFluent, storage, modalService, () -> webDriver);
+   }
+
+   protected ModalServiceFluentCore(T uiServiceFluent, Storage storage, ModalServiceCore<E, L> modalService,
+                                    Supplier<D> driverLookup) {
       this.modalService = modalService;
       this.uiServiceFluent = uiServiceFluent;
       this.storage = storage;
-      this.driver = webDriver;
+      this.driverLookup = driverLookup;
    }
 
    public T isOpened(final ModalUiElementCore<L, D> element) {
       Allure.step("[UI - Modal] Check if modal is opened");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean isOpened = modalService.isOpened(element.componentType());
       element.after().accept(driver);
@@ -52,6 +59,7 @@ public class ModalServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
    private T validateIsOpened(final ModalUiElementCore<L, D> element, boolean shouldBeOpened, boolean soft) {
       Allure.step(String.format("[UI - Modal] Checking if modal with component type: %s is opened",
             element.componentType()));
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean isOpened = modalService.isOpened(element.componentType());
       element.after().accept(driver);
@@ -94,6 +102,7 @@ public class ModalServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
 
    public T click(final ModalUiElementCore<L, D> element) {
       Allure.step("[UI - Modal] Click button inside the modal UI element");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       modalService.clickButton(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -102,6 +111,7 @@ public class ModalServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
 
    public T getTitle(final ModalUiElementCore<L, D> element) {
       Allure.step("[UI - Modal] Retrieve title of the modal UI element");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       String modalTitle = modalService.getTitle(element.componentType());
       element.after().accept(driver);
@@ -116,6 +126,7 @@ public class ModalServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
 
    public T validateTitle(final ModalUiElementCore<L, D> element, boolean soft, final String expectedValue) {
       Allure.step("[UI - Modal] Validate title of the modal");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       String modalTitle = modalService.getTitle(element.componentType());
       element.after().accept(driver);
@@ -138,6 +149,7 @@ public class ModalServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
 
    public T getContentTitle(final ModalUiElementCore<L, D> element) {
       Allure.step("[UI - Modal] Retrieve content title of the modal UI element");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       String modalContentTitle = modalService.getContentTitle(element.componentType());
       element.after().accept(driver);
@@ -152,6 +164,7 @@ public class ModalServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
 
    public T validateContentTitle(final ModalUiElementCore<L, D> element, boolean soft, final String expectedValue) {
       Allure.step("[UI - Modal] Validate content title of the modal");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       String modalContentTitle = modalService.getContentTitle(element.componentType());
       element.after().accept(driver);
@@ -174,6 +187,7 @@ public class ModalServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
 
    public T getBodyText(final ModalUiElementCore<L, D> element) {
       Allure.step("[UI - Modal] Retrieve body text of the modal UI element");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       String modalBodyText = modalService.getBodyText(element.componentType());
       element.after().accept(driver);
@@ -188,6 +202,7 @@ public class ModalServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
 
    public T validateBodyText(final ModalUiElementCore<L, D> element, boolean soft, final String expectedValue) {
       Allure.step("[UI - Modal] Validate content of the modal");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       String modalBodyText = modalService.getBodyText(element.componentType());
       element.after().accept(driver);
@@ -210,6 +225,7 @@ public class ModalServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
 
    public T close(final ModalUiElementCore<L, D> element) {
       Allure.step("[UI - Modal] Close the modal UI element");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       modalService.close(element.componentType());
       element.after().accept(driver);

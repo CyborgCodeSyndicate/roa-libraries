@@ -6,6 +6,7 @@ import io.cyborgcode.roa.ui.components.tab.TabServiceCore;
 import io.cyborgcode.roa.ui.elements.TabUiElementCore;
 import io.qameta.allure.Allure;
 import org.assertj.core.api.Assertions;
+import java.util.function.Supplier;
 
 import static io.cyborgcode.roa.ui.storage.StorageKeysUi.UI;
 
@@ -28,18 +29,24 @@ public class TabServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L, 
    private final TabServiceCore<E, L> tabService;
    private final T uiServiceFluent;
    private final Storage storage;
-   private final D driver;
+   private final Supplier<D> driverLookup;
 
    public TabServiceFluentCore(T uiServiceFluent, Storage storage, TabServiceCore<E, L> tabService,
                                D webDriver) {
+      this(uiServiceFluent, storage, tabService, () -> webDriver);
+   }
+
+   protected TabServiceFluentCore(T uiServiceFluent, Storage storage, TabServiceCore<E, L> tabService,
+                                  Supplier<D> driverLookup) {
       this.tabService = tabService;
       this.uiServiceFluent = uiServiceFluent;
       this.storage = storage;
-      driver = webDriver;
+      this.driverLookup = driverLookup;
    }
 
    public T click(final TabUiElementCore<L, D> element) {
       Allure.step("[UI - Tab] Clicking on the tab " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       tabService.click(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -48,6 +55,7 @@ public class TabServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L, 
 
    public T isEnabled(final TabUiElementCore<L, D> element) {
       Allure.step(UI_TAB_CHECKING_IF_THE_TAB + element + " is enabled.");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean enabled = tabService.isEnabled(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -65,6 +73,7 @@ public class TabServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L, 
 
    private T validateIsEnabled(final TabUiElementCore<L, D> element, boolean shouldBeEnabled, boolean soft) {
       Allure.step(UI_TAB_VALIDATING_IF_THE_TAB + element + " is " + (shouldBeEnabled ? "enabled" : "disabled"));
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean enabled = tabService.isEnabled(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -109,6 +118,7 @@ public class TabServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L, 
 
    public T isVisible(final TabUiElementCore<L, D> element) {
       Allure.step(UI_TAB_CHECKING_IF_THE_TAB + element + " is visible.");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean visible = tabService.isVisible(element.componentType(), element.locator());
       storage.sub(UI).put(element.enumImpl(), visible);
@@ -126,6 +136,7 @@ public class TabServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L, 
 
    private T validateIsVisible(final TabUiElementCore<L, D> element, boolean shouldBeVisible, boolean soft) {
       Allure.step(UI_TAB_VALIDATING_IF_THE_TAB + element + " is " + (shouldBeVisible ? "visible" : "hidden"));
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean visible = tabService.isVisible(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -170,6 +181,7 @@ public class TabServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L, 
 
    public T isSelected(final TabUiElementCore<L, D> element) {
       Allure.step(UI_TAB_CHECKING_IF_THE_TAB + element + " is selected.");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean selected = tabService.isSelected(element.componentType(), element.locator());
       storage.sub(UI).put(element.enumImpl(), selected);
@@ -187,6 +199,7 @@ public class TabServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L, 
 
    private T validateIsSelected(final TabUiElementCore<L, D> element, boolean shouldBeSelected, boolean soft) {
       Allure.step(UI_TAB_VALIDATING_IF_THE_TAB + element + " is " + (shouldBeSelected ? "selected" : "not selected"));
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean selected = tabService.isSelected(element.componentType(), element.locator());
       element.after().accept(driver);

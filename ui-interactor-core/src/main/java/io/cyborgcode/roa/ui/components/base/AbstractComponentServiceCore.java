@@ -2,6 +2,7 @@ package io.cyborgcode.roa.ui.components.base;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 /**
  * Abstract base class for UI component services.
@@ -23,8 +24,11 @@ public abstract class AbstractComponentServiceCore<T extends ComponentType, C, D
     */
    protected final D driver;
 
+   private Supplier<D> driverLookup;
+   private D componentDriver;
+
    /**
-    * Cache of created component instances, keyed by component type.
+    * Cache of created component instances for the current driver, keyed by component type.
     */
    private final Map<T, C> components = new ConcurrentHashMap<>();
 
@@ -43,7 +47,12 @@ public abstract class AbstractComponentServiceCore<T extends ComponentType, C, D
     * @return The driver/page instance.
     */
    protected D getDriver() {
-      return driver;
+      return driverLookup == null ? driver : driverLookup.get();
+   }
+
+   /** Use the selected driver or page for services that follow browser navigation. */
+   public final void useDriver(Supplier<D> driverLookup) {
+      this.driverLookup = driverLookup;
    }
 
    /**
@@ -64,6 +73,13 @@ public abstract class AbstractComponentServiceCore<T extends ComponentType, C, D
     * @return The component instance.
     */
    protected C getOrCreateComponent(final T componentType) {
+      if (driverLookup != null) {
+         D activeDriver = getDriver();
+         if (componentDriver != activeDriver) {
+            components.clear();
+            componentDriver = activeDriver;
+         }
+      }
       return components.computeIfAbsent(componentType, this::createComponent);
    }
 }

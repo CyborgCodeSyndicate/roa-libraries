@@ -8,6 +8,7 @@ import io.cyborgcode.roa.ui.elements.AccordionUiElementCore;
 import io.qameta.allure.Allure;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Supplier;
 import org.assertj.core.api.Assertions;
 
 import static io.cyborgcode.roa.ui.storage.StorageKeysUi.UI;
@@ -24,18 +25,25 @@ public class AccordionServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?
    private final AccordionServiceCore<E, L> accordionService;
    private final T uiServiceFluent;
    private final Storage storage;
-   private final D driver;
+   private final Supplier<D> driverLookup;
 
    public AccordionServiceFluentCore(T uiServiceFluent, Storage storage,
                                      AccordionServiceCore<E, L> accordionService, D webDriver) {
+      this(uiServiceFluent, storage, accordionService, () -> webDriver);
+   }
+
+   protected AccordionServiceFluentCore(T uiServiceFluent, Storage storage,
+                                     AccordionServiceCore<E, L> accordionService,
+                                        Supplier<D> driverLookup) {
       this.accordionService = accordionService;
       this.uiServiceFluent = uiServiceFluent;
       this.storage = storage;
-      driver = webDriver;
+      this.driverLookup = driverLookup;
    }
 
    public T expand(final AccordionUiElementCore<L, D> element) {
       Allure.step("[UI - Accordion] Expanding accordion: " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       accordionService.expand((AccordionComponentType) element.componentType(), element.locator());
       element.after().accept(driver);
@@ -44,6 +52,7 @@ public class AccordionServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?
 
    public T collapse(final AccordionUiElementCore<L, D> element) {
       Allure.step("[UI - Accordion] Collapsing accordion: " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       accordionService.collapse((AccordionComponentType) element.componentType(), element.locator());
       element.after().accept(driver);
@@ -52,6 +61,7 @@ public class AccordionServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?
 
    public T areEnabled(final AccordionUiElementCore<L, D> element) {
       Allure.step("[UI - Accordion] Checking if accordion items are enabled: " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean enabled = accordionService.areEnabled((AccordionComponentType)element.componentType(), element.locator());
       element.after().accept(driver);
@@ -70,6 +80,7 @@ public class AccordionServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?
    private T validateAreEnabled(final AccordionUiElementCore<L, D> element, boolean shouldBeEnabled, boolean soft) {
       Allure.step("[UI - Accordion] Validating accordion items are "
             + (shouldBeEnabled ? "enabled" : "disabled") + ": " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean enabled = accordionService.areEnabled((AccordionComponentType) element.componentType(), element.locator());
       element.after().accept(driver);
@@ -112,6 +123,7 @@ public class AccordionServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?
 
    public T getExpanded(final AccordionUiElementCore<L, D> element) {
       Allure.step("[UI - Accordion] Retrieving expanded items: " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       List<String> expandedItems = accordionService.getExpanded(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -126,6 +138,7 @@ public class AccordionServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?
    public T validateExpandedItems(final AccordionUiElementCore<L, D> element, boolean soft,
                                   final String... expectedValues) {
       Allure.step("[UI - Accordion] Validating expanded items: " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       List<String> expandedItems = accordionService.getExpanded(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -148,6 +161,7 @@ public class AccordionServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?
 
    public T getCollapsed(final AccordionUiElementCore<L, D> element) {
       Allure.step("[UI - Accordion] Retrieving collapsed items: " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       List<String> collapsedItems = accordionService.getCollapsed(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -162,6 +176,7 @@ public class AccordionServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?
    public T validateCollapsedItems(final AccordionUiElementCore<L, D> element, boolean soft,
                                    final String... expectedValues) {
       Allure.step("[UI - Accordion] Validating collapsed items: " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       List<String> collapsedItems = accordionService.getCollapsed(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -184,6 +199,7 @@ public class AccordionServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?
 
    public T getAll(final AccordionUiElementCore<L, D> element) {
       Allure.step("[UI - Accordion] Retrieving all accordion items: " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       List<String> allItems = accordionService.getAll(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -198,6 +214,7 @@ public class AccordionServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?
    public T validateAllItems(final AccordionUiElementCore<L, D> element, boolean soft,
                              final String... expectedValues) {
       Allure.step("[UI - Accordion] Validating all accordion items: " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       List<String> allItems = accordionService.getAll(element.componentType(), element.locator());
       element.after().accept(driver);

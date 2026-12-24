@@ -8,6 +8,7 @@ import io.cyborgcode.roa.ui.playwright.base.PwBy;
 import io.cyborgcode.roa.ui.playwright.base.PwElement;
 import io.cyborgcode.roa.ui.playwright.components.factory.ComponentFactory;
 import com.microsoft.playwright.Page;
+import java.time.Duration;
 import java.util.Arrays;
 
 /**
@@ -24,7 +25,7 @@ public class SelectServiceImpl extends SelectServiceImplCore<PwElement, Select, 
 
    @Override
    protected Select createComponent(final SelectComponentType componentType) {
-      return ComponentFactory.getSelectComponent(componentType, driver);
+      return ComponentFactory.getSelectComponent(componentType, getDriver());
    }
 
    @Override
@@ -38,5 +39,32 @@ public class SelectServiceImpl extends SelectServiceImplCore<PwElement, Select, 
             .map(String::valueOf)
             .toArray(String[]::new);
       selectOptions(selectType, selector, stringValues);
+   }
+
+   @Override
+   public Runnable prepareEnabledValidation(SelectComponentType componentType, PwBy selector, String value,
+                                            boolean expected, Duration timeout) {
+      return selectComponent(componentType).prepareEnabledValidation(selector, value, expected, timeout);
+   }
+
+   @Override
+   public Runnable prepareVisibilityValidation(SelectComponentType componentType, PwBy selector, String value,
+                                            boolean expected, Duration timeout) {
+      return selectComponent(componentType).prepareVisibilityValidation(selector, value, expected, timeout);
+   }
+
+   @Override
+   public Runnable prepareAvailableOptionsValidation(SelectComponentType componentType, PwBy selector, Duration timeout, String... values) {
+      return selectComponent(componentType).prepareAvailableOptionsValidation(selector, timeout, values);
+   }
+
+   @Override
+   public Runnable prepareAvailableOptionsCountValidation(SelectComponentType componentType, PwBy selector, int count, Duration timeout) {
+      return selectComponent(componentType).prepareAvailableOptionsCountValidation(selector, count, timeout);
+   }
+
+   @Override
+   public Runnable prepareSelectedOptionsValidation(SelectComponentType componentType, PwBy selector, Duration timeout, String... values) {
+      return selectComponent(componentType).prepareSelectedOptionsValidation(selector, timeout, values);
    }
 }

@@ -6,6 +6,7 @@ import io.cyborgcode.roa.ui.components.link.LinkServiceCore;
 import io.cyborgcode.roa.ui.elements.LinkUiElementCore;
 import io.qameta.allure.Allure;
 import org.assertj.core.api.Assertions;
+import java.util.function.Supplier;
 
 import static io.cyborgcode.roa.ui.storage.StorageKeysUi.UI;
 
@@ -21,18 +22,24 @@ public class LinkServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L,
    private final LinkServiceCore<E, L> linkService;
    private final T uiServiceFluent;
    private final Storage storage;
-   private final D driver;
+   private final Supplier<D> driverLookup;
 
    public LinkServiceFluentCore(T uiServiceFluent, Storage storage, LinkServiceCore<E, L> linkService,
                                 D webDriver) {
+      this(uiServiceFluent, storage, linkService, () -> webDriver);
+   }
+
+   protected LinkServiceFluentCore(T uiServiceFluent, Storage storage, LinkServiceCore<E, L> linkService,
+                                   Supplier<D> driverLookup) {
       this.linkService = linkService;
       this.uiServiceFluent = uiServiceFluent;
       this.storage = storage;
-      driver = webDriver;
+      this.driverLookup = driverLookup;
    }
 
    public T click(final LinkUiElementCore<L, D> element) {
       Allure.step("[UI - Link] Clicking on the link element: " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       linkService.click(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -41,6 +48,7 @@ public class LinkServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L,
 
    public T doubleClick(final LinkUiElementCore<L, D> element) {
       Allure.step("[UI - Link] Double-clicking on the link element: " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       linkService.doubleClick(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -49,6 +57,7 @@ public class LinkServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L,
 
    public T isEnabled(final LinkUiElementCore<L, D> element) {
       Allure.step("[UI - Link] Checking if the link element is enabled: " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean enabled = linkService.isEnabled(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -68,6 +77,7 @@ public class LinkServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L,
       Allure.step(
             "[UI - Link] Validating if the link element should be " + (shouldBeEnabled ? "enabled" : "disabled") + ": "
                   + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean enabled = linkService.isEnabled(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -110,6 +120,7 @@ public class LinkServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L,
 
    public T isVisible(final LinkUiElementCore<L, D> element) {
       Allure.step("[UI - Link] Checking if the link element is visible: " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean visible = linkService.isVisible(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -129,6 +140,7 @@ public class LinkServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L,
       Allure.step(
             "[UI - Link] Validating if the link element should be " + (shouldBeVisible ? "visible" : "hidden") + ": "
                   + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean visible = linkService.isVisible(element.componentType(), element.locator());
       element.after().accept(driver);

@@ -6,6 +6,7 @@ import io.cyborgcode.roa.ui.components.button.ButtonServiceCore;
 import io.cyborgcode.roa.ui.elements.ButtonUiElementCore;
 import io.qameta.allure.Allure;
 import org.assertj.core.api.Assertions;
+import java.util.function.Supplier;
 
 import static io.cyborgcode.roa.ui.storage.StorageKeysUi.UI;
 
@@ -28,7 +29,7 @@ public class ButtonServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
    private final ButtonServiceCore<E, L> buttonService;
    private final T uiServiceFluent;
    private final Storage storage;
-   private final D driver;
+   private final Supplier<D> driverLookup;
 
    /**
     * Constructs an instance of {@code ButtonServiceFluent}.
@@ -40,10 +41,15 @@ public class ButtonServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
     */
    public ButtonServiceFluentCore(T uiServiceFluent, Storage storage, ButtonServiceCore<E, L> buttonService,
                                   D webDriver) {
+      this(uiServiceFluent, storage, buttonService, () -> webDriver);
+   }
+
+   protected ButtonServiceFluentCore(T uiServiceFluent, Storage storage, ButtonServiceCore<E, L> buttonService,
+                                     Supplier<D> driverLookup) {
       this.buttonService = buttonService;
       this.uiServiceFluent = uiServiceFluent;
       this.storage = storage;
-      driver = webDriver;
+      this.driverLookup = driverLookup;
    }
 
    /**
@@ -55,6 +61,7 @@ public class ButtonServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
    public T click(final ButtonUiElementCore<L, D> element) {
       Allure.step(String.format("[UI - Button] Clicking button with componentType: %s, locator: %s",
             element.componentType(), element.locator()));
+      D driver = driverLookup.get();
       element.before().accept(driver);
       buttonService.click(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -70,6 +77,7 @@ public class ButtonServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
    public T isEnabled(final ButtonUiElementCore<L, D> element) {
       Allure.step(String.format("[UI - Button] Checking if button is enabled with componentType: %s, locator: %s",
             element.componentType(), element.locator()));
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean enabled = buttonService.isEnabled(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -101,6 +109,7 @@ public class ButtonServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
    private T validateIsEnabled(final ButtonUiElementCore<L, D> element, boolean shouldBeEnabled, boolean soft) {
       Allure.step(String.format("[UI - Button] Validating if button is enabled/disabled with componentType: %s, "
             + "locator: %s", element.componentType(), element.locator()));
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean enabled = buttonService.isEnabled(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -163,6 +172,7 @@ public class ButtonServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
    public T isVisible(final ButtonUiElementCore<L, D> element) {
       Allure.step(String.format("[UI - Button] Checking if button is visible with componentType: %s, locator: %s",
             element.componentType(), element.locator()));
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean visible = buttonService.isVisible(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -196,6 +206,7 @@ public class ButtonServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
    private T validateIsVisible(final ButtonUiElementCore<L, D> element, boolean shouldBeVisible, boolean soft) {
       Allure.step(String.format("[UI - Button] Validating if button is visible/hidden with componentType: %s, "
             + "locator: %s", element.componentType(), element.locator()));
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean visible = buttonService.isVisible(element.componentType(), element.locator());
       element.after().accept(driver);

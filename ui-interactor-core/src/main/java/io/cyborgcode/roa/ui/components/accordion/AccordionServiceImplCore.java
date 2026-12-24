@@ -89,7 +89,13 @@ public abstract class AccordionServiceImplCore<E extends BaseUiElement, C extend
    }
 
    public boolean areEnabled(final AccordionComponentType componentType, final L... accordionLocator) {
-      return accordionComponent(componentType).areEnabled(accordionLocator);
+      return accordionComponent(componentType).areEnabled(componentLocators(accordionLocator));
+   }
+
+   /** Allows an engine to restore its concrete locator array type after a generic varargs call. */
+   @SuppressWarnings("unchecked")
+   protected L[] componentLocators(Object[] locators) {
+      return (L[]) locators;
    }
 
    public List<String> getExpanded(final AccordionComponentType componentType, final L containerLocator) {

@@ -44,6 +44,11 @@ public class Storage {
       data.computeIfAbsent(key, k -> new LinkedList<>()).add(value);
    }
 
+   /** Removes all stored values associated with the specified key. */
+   public void remove(Enum<?> key) {
+      data.remove(key);
+   }
+
    /**
     * Retrieves the latest stored value associated with the given key.
     *

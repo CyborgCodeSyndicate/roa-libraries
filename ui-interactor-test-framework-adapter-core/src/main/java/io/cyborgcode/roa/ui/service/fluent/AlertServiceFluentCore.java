@@ -6,6 +6,7 @@ import io.cyborgcode.roa.ui.components.base.BaseUiElement;
 import io.cyborgcode.roa.ui.elements.AlertUiElementCore;
 import io.qameta.allure.Allure;
 import org.assertj.core.api.Assertions;
+import java.util.function.Supplier;
 
 import static io.cyborgcode.roa.ui.storage.StorageKeysUi.UI;
 
@@ -21,19 +22,25 @@ public class AlertServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
    private final AlertServiceCore<E, L> alertService;
    private final T uiServiceFluent;
    private final Storage storage;
-   private final D driver;
+   private final Supplier<D> driverLookup;
 
    public AlertServiceFluentCore(T uiServiceFluent, Storage storage, AlertServiceCore<E, L> alertService,
                                  D webDriver) {
+      this(uiServiceFluent, storage, alertService, () -> webDriver);
+   }
+
+   protected AlertServiceFluentCore(T uiServiceFluent, Storage storage, AlertServiceCore<E, L> alertService,
+                                    Supplier<D> driverLookup) {
       this.alertService = alertService;
       this.uiServiceFluent = uiServiceFluent;
       this.storage = storage;
-      this.driver = webDriver;
+      this.driverLookup = driverLookup;
    }
 
    public T getValue(final AlertUiElementCore<L, D> element) {
       Allure.step(String.format("[UI - Alert] Retrieving value for alert with componentType: %s, locator: %s",
             element.componentType(), element.locator()));
+      D driver = driverLookup.get();
       element.before().accept(driver);
       String value = alertService.getValue(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -48,6 +55,7 @@ public class AlertServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
    public T validateValue(final AlertUiElementCore<L, D> element, String expectedValue, boolean soft) {
       Allure.step(String.format("[UI - Alert] Validating value for alert with componentType: %s, locator: %s",
             element.componentType(), element.locator()));
+      D driver = driverLookup.get();
       element.before().accept(driver);
       String value = alertService.getValue(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -66,6 +74,7 @@ public class AlertServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
    public T isVisible(final AlertUiElementCore<L, D> element) {
       Allure.step(String.format("[UI - Alert] Checking visibility for alert with componentType: %s, locator: %s",
             element.componentType(), element.locator()));
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean enabled = alertService.isVisible(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -84,6 +93,7 @@ public class AlertServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
    private T validateIsVisible(final AlertUiElementCore<L, D> element, boolean shouldBeVisible, boolean soft) {
       Allure.step(String.format("[UI - Alert] Validating visibility for alert with componentType: %s, locator: %s",
             element.componentType(), element.locator()));
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean visible = alertService.isVisible(element.componentType(), element.locator());
       element.after().accept(driver);

@@ -175,6 +175,19 @@ public interface UiConfig extends PropertyConfig {
    @Key("default.timeout")
    double defaultTimeout();
 
+   /** Enables native retrying assertions for supported Playwright fluent component validations. */
+   @DefaultValue("true")
+   @Key("validation.retry.enabled")
+   boolean validationRetryEnabled();
+
+   /**
+    * Maximum time for the native Playwright component assertion, in milliseconds.
+    * Reading the observed value after an assertion failure may extend the total validation time.
+    */
+   @DefaultValue("5000")
+   @Key("validation.timeout")
+   long validationTimeout();
+
    /**
     * Retrieves the default navigation timeout in milliseconds.
     *

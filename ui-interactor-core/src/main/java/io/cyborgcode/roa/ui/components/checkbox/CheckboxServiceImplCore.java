@@ -83,20 +83,26 @@ public abstract class CheckboxServiceImplCore<E extends BaseUiElement, C extends
 
    public void select(final CheckboxComponentType componentType, final L... checkBoxLocator) {
       LogUi.step("Selecting checkbox by locator");
-      checkboxComponent(componentType).select(checkBoxLocator);
+      checkboxComponent(componentType).select(componentLocators(checkBoxLocator));
    }
 
    public void deSelect(final CheckboxComponentType componentType, final L... checkBoxLocator) {
       LogUi.step("Deselecting checkbox by locator");
-      checkboxComponent(componentType).deSelect(checkBoxLocator);
+      checkboxComponent(componentType).deSelect(componentLocators(checkBoxLocator));
    }
 
    public boolean areSelected(final CheckboxComponentType componentType, final L... checkBoxLocator) {
-      return checkboxComponent(componentType).areSelected(checkBoxLocator);
+      return checkboxComponent(componentType).areSelected(componentLocators(checkBoxLocator));
    }
 
    public boolean areEnabled(final CheckboxComponentType componentType, final L... checkBoxLocator) {
-      return checkboxComponent(componentType).areEnabled(checkBoxLocator);
+      return checkboxComponent(componentType).areEnabled(componentLocators(checkBoxLocator));
+   }
+
+   /** Allows an engine to restore its concrete locator array type after a generic varargs call. */
+   @SuppressWarnings("unchecked")
+   protected L[] componentLocators(Object[] locators) {
+      return (L[]) locators;
    }
 
    public List<String> getSelected(final CheckboxComponentType componentType, final L containerLocator) {

@@ -57,6 +57,23 @@ class StorageTest {
       storage = new Storage();
    }
 
+   @Test
+   void removesAllValuesForOnlyTheSpecifiedKeyAndAllowsNewValues() {
+      storage.put(MockEnum.KEY1, true);
+      storage.put(MockEnum.KEY1, false);
+      storage.put(MockEnum.KEY2, true);
+
+      storage.remove(MockEnum.KEY1);
+
+      assertNull(storage.get(MockEnum.KEY1, Boolean.class));
+      assertNull(storage.getByClass(MockEnum.KEY1, Boolean.class));
+      assertTrue(storage.getAllByClass(MockEnum.KEY1, Boolean.class).isEmpty());
+      assertEquals(true, storage.get(MockEnum.KEY2, Boolean.class));
+      storage.remove(MockEnum.KEY1);
+      storage.put(MockEnum.KEY1, true);
+      assertEquals(List.of(true), storage.getAllByClass(MockEnum.KEY1, Boolean.class));
+   }
+
    @Nested
    @DisplayName("Basic put and get operations")
    class BasicOperations {

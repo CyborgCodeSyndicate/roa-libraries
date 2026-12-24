@@ -6,6 +6,7 @@ import io.cyborgcode.roa.ui.playwright.base.PwBy;
 import io.cyborgcode.roa.ui.playwright.base.PwElement;
 import io.cyborgcode.roa.ui.playwright.components.factory.ComponentFactory;
 import com.microsoft.playwright.Page;
+import java.time.Duration;
 
 /**
  * Provides service-level operations for interacting with loader/spinner components.
@@ -21,7 +22,13 @@ public class LoaderServiceImpl extends LoaderServiceImplCore<PwElement, Loader, 
 
    @Override
    protected Loader createComponent(final LoaderComponentType componentType) {
-      return ComponentFactory.getLoaderComponent(componentType, driver);
+      return ComponentFactory.getLoaderComponent(componentType, getDriver());
+   }
+
+   @Override
+   public Runnable prepareVisibilityValidation(LoaderComponentType componentType, PwBy selector,
+                                               boolean expectedVisible, Duration timeout) {
+      return loaderComponent(componentType).prepareVisibilityValidation(selector, expectedVisible, timeout);
    }
 
 }

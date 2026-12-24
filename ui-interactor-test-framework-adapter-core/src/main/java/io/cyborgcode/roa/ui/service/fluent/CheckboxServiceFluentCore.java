@@ -7,6 +7,7 @@ import io.cyborgcode.roa.ui.components.checkbox.CheckboxServiceCore;
 import io.cyborgcode.roa.ui.elements.CheckboxUiElementCore;
 import io.qameta.allure.Allure;
 import java.util.List;
+import java.util.function.Supplier;
 import org.assertj.core.api.Assertions;
 
 import static io.cyborgcode.roa.ui.storage.StorageKeysUi.UI;
@@ -23,14 +24,19 @@ public class CheckboxServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>
    private final CheckboxServiceCore<E, L> checkboxService;
    private final T uiServiceFluent;
    private final Storage storage;
-   private final D driver;
+   private final Supplier<D> driverLookup;
 
    public CheckboxServiceFluentCore(T uiServiceFluent, Storage storage, CheckboxServiceCore<E, L> checkboxService,
                                     D webDriver) {
+      this(uiServiceFluent, storage, checkboxService, () -> webDriver);
+   }
+
+   protected CheckboxServiceFluentCore(T uiServiceFluent, Storage storage, CheckboxServiceCore<E, L> checkboxService,
+                                       Supplier<D> driverLookup) {
       this.checkboxService = checkboxService;
       this.uiServiceFluent = uiServiceFluent;
       this.storage = storage;
-      driver = webDriver;
+      this.driverLookup = driverLookup;
    }
 
    public T select(final CheckboxUiElementCore<L, D> element) {
@@ -59,6 +65,7 @@ public class CheckboxServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>
 
    public T validateIsSelected(final CheckboxUiElementCore<L, D> element, boolean soft) {
       Allure.step("[UI - Checkbox] Validate if checkbox with element " + element + " is selected");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean selected =
             checkboxService.areSelected((CheckboxComponentType) element.componentType(), element.locator());
@@ -99,6 +106,7 @@ public class CheckboxServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>
 
    public T validateIsEnabled(final CheckboxUiElementCore<L, D> element, boolean soft) {
       Allure.step("[UI - Checkbox] Validate if checkbox with element " + element + " is enabled");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean enabled = checkboxService.areEnabled((CheckboxComponentType) element.componentType(), element.locator());
       element.after().accept(driver);
@@ -133,6 +141,7 @@ public class CheckboxServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>
 
    public T getAll(final CheckboxUiElementCore<L, D> element) {
       Allure.step("[UI - Checkbox] Retrieve all checkbox values from " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       List<String> allItems = checkboxService.getAll(element.componentType(), element.locator());
       element.after().accept(driver);

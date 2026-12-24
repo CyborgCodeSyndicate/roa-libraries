@@ -6,6 +6,7 @@ import io.cyborgcode.roa.ui.components.toggle.ToggleServiceCore;
 import io.cyborgcode.roa.ui.elements.ToggleUiElementCore;
 import io.qameta.allure.Allure;
 import org.assertj.core.api.Assertions;
+import java.util.function.Supplier;
 
 import static io.cyborgcode.roa.ui.storage.StorageKeysUi.UI;
 
@@ -21,18 +22,24 @@ public class ToggleServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
    private final ToggleServiceCore<E, L> toggleService;
    private final T uiServiceFluent;
    private final Storage storage;
-   private final D driver;
+   private final Supplier<D> driverLookup;
 
    public ToggleServiceFluentCore(T uiServiceFluent, Storage storage, ToggleServiceCore<E, L> toggleService,
                                   D webDriver) {
+      this(uiServiceFluent, storage, toggleService, () -> webDriver);
+   }
+
+   protected ToggleServiceFluentCore(T uiServiceFluent, Storage storage, ToggleServiceCore<E, L> toggleService,
+                                     Supplier<D> driverLookup) {
       this.uiServiceFluent = uiServiceFluent;
       this.toggleService = toggleService;
       this.storage = storage;
-      driver = webDriver;
+      this.driverLookup = driverLookup;
    }
 
    public T activate(final ToggleUiElementCore<L, D> element) {
       Allure.step("[UI - Toggle] Activating the toggle element: " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       toggleService.activate(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -41,6 +48,7 @@ public class ToggleServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
 
    public T deactivate(final ToggleUiElementCore<L, D> element) {
       Allure.step("[UI - Toggle] Deactivating the toggle element: " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       toggleService.deactivate(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -49,6 +57,7 @@ public class ToggleServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
 
    public T isEnabled(final ToggleUiElementCore<L, D> element) {
       Allure.step("[UI - Toggle] Checking if the toggle element is enabled: " + element);
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean enabled = toggleService.isEnabled(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -66,6 +75,7 @@ public class ToggleServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
 
    private T validateIsEnabled(final ToggleUiElementCore<L, D> element, boolean shouldBeEnabled, boolean soft) {
       Allure.step("Validating if the toggle " + element + " is " + (shouldBeEnabled ? "enabled" : "disabled"));
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean enabled = toggleService.isEnabled(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -123,6 +133,7 @@ public class ToggleServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, 
 
    private T validateIsActivated(final ToggleUiElementCore<L, D> element, boolean shouldBeEnabled, boolean soft) {
       Allure.step("Validating if the toggle " + element + " is " + (shouldBeEnabled ? "activated" : "deactivated"));
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean activated = toggleService.isActivated(element.componentType(), element.locator());
       element.after().accept(driver);

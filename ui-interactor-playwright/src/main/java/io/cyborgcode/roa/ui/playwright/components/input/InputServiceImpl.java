@@ -8,6 +8,7 @@ import io.cyborgcode.roa.ui.log.LogUi;
 import io.cyborgcode.roa.ui.playwright.base.PwBy;
 import io.cyborgcode.roa.ui.playwright.base.PwElement;
 import io.cyborgcode.roa.ui.playwright.components.factory.ComponentFactory;
+import java.time.Duration;
 
 /**
  * Provides service-level operations for interacting with input components.
@@ -23,7 +24,25 @@ public class InputServiceImpl extends InputServiceImplCore<PwElement, Input, Pag
 
    @Override
    protected Input createComponent(final InputComponentType componentType) {
-      return ComponentFactory.getInputComponent(componentType, driver);
+      return ComponentFactory.getInputComponent(componentType, getDriver());
+   }
+
+   @Override
+   public Runnable prepareEnabledValidation(InputComponentType componentType, PwBy selector,
+                                            boolean expectedEnabled, Duration timeout) {
+      return inputComponent(componentType).prepareEnabledValidation(selector, expectedEnabled, timeout);
+   }
+
+   @Override
+   public Runnable prepareValueValidation(InputComponentType componentType, PwBy selector,
+                                          String expectedValue, Duration timeout) {
+      return inputComponent(componentType).prepareValueValidation(selector, expectedValue, timeout);
+   }
+
+   @Override
+   public Runnable prepareErrorMessageValidation(InputComponentType componentType, PwBy selector,
+                                                 String expectedMessage, Duration timeout) {
+      return inputComponent(componentType).prepareErrorMessageValidation(selector, expectedMessage, timeout);
    }
 
    @Override

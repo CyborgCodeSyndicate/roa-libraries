@@ -7,6 +7,7 @@ import io.cyborgcode.roa.ui.elements.RadioUiElementCore;
 import io.qameta.allure.Allure;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Supplier;
 import org.assertj.core.api.Assertions;
 
 import static io.cyborgcode.roa.ui.storage.StorageKeysUi.UI;
@@ -25,18 +26,24 @@ public class RadioServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
    private final RadioServiceCore<E, L> radioService;
    private final T uiServiceFluent;
    private final Storage storage;
-   private final D driver;
+   private final Supplier<D> driverLookup;
 
    public RadioServiceFluentCore(T uiServiceFluent, Storage storage, RadioServiceCore<E, L> radioService,
                                  D webDriver) {
+      this(uiServiceFluent, storage, radioService, () -> webDriver);
+   }
+
+   protected RadioServiceFluentCore(T uiServiceFluent, Storage storage, RadioServiceCore<E, L> radioService,
+                                    Supplier<D> driverLookup) {
       this.radioService = radioService;
       this.uiServiceFluent = uiServiceFluent;
       this.storage = storage;
-      driver = webDriver;
+      this.driverLookup = driverLookup;
    }
 
    public T select(final RadioUiElementCore<L, D> element) {
       Allure.step("[UI - Radio] Selecting radio button: " + element.enumImpl());
+      D driver = driverLookup.get();
       element.before().accept(driver);
       radioService.select(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -45,6 +52,7 @@ public class RadioServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
 
    public T isEnabled(final RadioUiElementCore<L, D> element) {
       Allure.step("[UI - Radio] Checking if radio button is enabled: " + element.enumImpl());
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean enabled = radioService.isEnabled(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -63,6 +71,7 @@ public class RadioServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
    private T validateIsEnabled(final RadioUiElementCore<L, D> element, boolean shouldBeEnabled, boolean soft) {
       Allure.step(UI_RADIO_VALIDATING_IF_RADIO_BUTTON_IS + (shouldBeEnabled ? "enabled" : "disabled") + ": "
             + element.enumImpl());
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean enabled = radioService.isEnabled(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -105,6 +114,7 @@ public class RadioServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
 
    public T isSelected(final RadioUiElementCore<L, D> element) {
       Allure.step("[UI - Radio] Checking if radio button is selected: " + element.enumImpl());
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean selected = radioService.isSelected(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -123,6 +133,7 @@ public class RadioServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
    private T validateIsSelected(final RadioUiElementCore<L, D> element, boolean shouldBeSelected, boolean soft) {
       Allure.step(UI_RADIO_VALIDATING_IF_RADIO_BUTTON_IS + (shouldBeSelected ? "selected" : "not selected") + ": "
             + element.enumImpl());
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean selected = radioService.isSelected(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -165,6 +176,7 @@ public class RadioServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
 
    public T isVisible(final RadioUiElementCore<L, D> element) {
       Allure.step("[UI - Radio] Checking if radio button is visible: " + element.enumImpl());
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean visible = radioService.isVisible(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -183,6 +195,7 @@ public class RadioServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
    private T validateIsVisible(final RadioUiElementCore<L, D> element, boolean shouldBeVisible, boolean soft) {
       Allure.step(UI_RADIO_VALIDATING_IF_RADIO_BUTTON_IS + (shouldBeVisible ? "visible" : "hidden") + ": "
             + element.enumImpl());
+      D driver = driverLookup.get();
       element.before().accept(driver);
       boolean visible = radioService.isVisible(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -225,6 +238,7 @@ public class RadioServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
 
    public T getSelected(final RadioUiElementCore<L, D> element) {
       Allure.step("[UI - Radio] Retrieving selected value for radio button: " + element.enumImpl());
+      D driver = driverLookup.get();
       element.before().accept(driver);
       String selectedValue = radioService.getSelected(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -239,6 +253,7 @@ public class RadioServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
    public T validateSelected(final RadioUiElementCore<L, D> element, String expected, boolean soft) {
       Allure.step("[UI - Radio] Validating selected value for radio button: " + element.enumImpl()
             + " (Expected: " + expected + ", Soft: " + soft + ")");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       String selectedRadioInput = radioService.getSelected(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -259,6 +274,7 @@ public class RadioServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
 
    public T getAll(final RadioUiElementCore<L, D> element) {
       Allure.step("[UI - Radio] Retrieving all radio button options for: " + element.enumImpl());
+      D driver = driverLookup.get();
       element.before().accept(driver);
       List<String> allItems = radioService.getAll(element.componentType(), element.locator());
       element.after().accept(driver);
@@ -274,6 +290,7 @@ public class RadioServiceFluentCore<T extends UiServiceFluentCore<L, D, E, ?>, L
                                    final String... expectedValues) {
       Allure.step("[UI - Radio] Validating all radio inputs for: " + element.enumImpl() + " (Soft: " + soft
             + ", Expected Values: " + Arrays.toString(expectedValues) + ")");
+      D driver = driverLookup.get();
       element.before().accept(driver);
       List<String> selectedRadioInputs = radioService.getAll(element.componentType(), element.locator());
       element.after().accept(driver);
