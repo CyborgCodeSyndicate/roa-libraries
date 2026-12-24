@@ -23,7 +23,7 @@ public final class SensitiveDataMasker {
    private static final String MASK = "[REDACTED]";
    private static final Pattern HEADERS = Pattern.compile(
          "(?m)^([\\t ]*+([\\w.-]++)[\\t ]*+:[\\t ]*+)[^\\r\\n]*+");
-   private static final String DEFAULT_NAMES = "password|passwd|secret|token|authorization|cookie";
+   private static final String DEFAULT_NAMES = "username|password|passwd|secret|token|authorization|cookie";
 
    private SensitiveDataMasker() {
    }

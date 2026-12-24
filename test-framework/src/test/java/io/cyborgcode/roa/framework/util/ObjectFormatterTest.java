@@ -117,7 +117,7 @@ public class ObjectFormatterTest {
         }
 
         @Test
-        @DisplayName("Should mask password, secret and token fields, also in nested objects")
+        @DisplayName("Should mask usernames, passwords, secrets and tokens in nested objects")
         void shouldMaskSensitiveFields() {
             // Given
             class Session {
@@ -126,7 +126,7 @@ public class ObjectFormatterTest {
             }
 
             class Login {
-                final String username = "tester";
+                final String username = "private-user";
                 final String password = "private-password";
                 final Session session = new Session();
             }
@@ -135,7 +135,7 @@ public class ObjectFormatterTest {
             String result = ObjectFormatter.formatObjectFields(new Login());
 
             // Then
-            assertTrue(result.contains("username: tester"));
+            assertTrue(result.contains("username: [REDACTED]"));
             assertTrue(result.contains("password: [REDACTED]"));
             assertTrue(result.contains("accessToken: [REDACTED]"));
             assertTrue(result.contains("clientSecret: [REDACTED]"));
@@ -955,7 +955,7 @@ public class ObjectFormatterTest {
         void shouldMaskSensitiveJourneyData() {
             // Given
             class Login {
-                public final String username = "tester";
+                public final String username = "private-user";
                 public final String password = "private-password";
             }
 
@@ -970,7 +970,7 @@ public class ObjectFormatterTest {
             String result = ObjectFormatter.formatProcessedData(journeys, new Object[]{new Journey()});
 
             // Then
-            assertTrue(result.contains("\"username\" : \"tester\""), result);
+            assertTrue(result.contains("\"username\" : \"[REDACTED]\""), result);
             assertTrue(result.contains("\"password\" : \"[REDACTED]\""), result);
             assertTrue(result.contains("\"Authorization\" : \"[REDACTED]\""), result);
             assertFalse(result.contains("private-"), result);

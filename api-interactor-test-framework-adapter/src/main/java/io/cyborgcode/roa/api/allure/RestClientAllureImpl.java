@@ -101,12 +101,7 @@ public class RestClientAllureImpl extends RestClientImpl {
          String headers = response.getHeaders() != null ? response.getHeaders().toString() : "";
          addAttachmentIfPresent(ATTACHMENT_RESPONSE_HEADERS, headers);
 
-         // Safely handle null body
-         String body = "";
-         if (response.getBody() != null) {
-            body = response.getBody().asPrettyString();
-         }
-         addAttachmentIfPresent(ATTACHMENT_RESPONSE_BODY, body);
+         addAttachmentIfPresent(ATTACHMENT_RESPONSE_BODY, responseBodyForReporting(response));
       });
    }
 

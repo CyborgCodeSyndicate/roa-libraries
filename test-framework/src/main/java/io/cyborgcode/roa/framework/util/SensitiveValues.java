@@ -17,7 +17,7 @@ final class SensitiveValues {
 
    static final String MASK = "[REDACTED]";
    private static final Pattern SENSITIVE_NAME = Pattern.compile(
-         "(?i)password|passwd|secret|token|authorization|cookie");
+         "(?i)username|password|passwd|secret|token|authorization|cookie");
 
    private SensitiveValues() {
    }

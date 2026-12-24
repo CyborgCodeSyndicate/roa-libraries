@@ -504,7 +504,7 @@ public class AllureStepHelperTest {
     }
 
     @Test
-    @DisplayName("Should mask passwords, secrets and tokens in the environment properties file")
+    @DisplayName("Should mask usernames, passwords, secrets and tokens in the environment properties file")
     void shouldMaskSensitiveValuesInEnvironmentPropertiesFile(@TempDir Path resultsDir) throws Exception {
         System.setProperty("allure.results.directory", resultsDir.toString());
         try (
@@ -533,7 +533,7 @@ public class AllureStepHelperTest {
                     "access.token=[REDACTED] (Source: credentialsSource)",
                     "client.SECRET=[REDACTED] (Source: credentialsSource)",
                     "site.password=[REDACTED] (Source: credentialsSource)",
-                    "site.username=tester (Source: credentialsSource)"),
+                    "site.username=[REDACTED] (Source: credentialsSource)"),
               lines.stream().sorted().toList());
     }
 

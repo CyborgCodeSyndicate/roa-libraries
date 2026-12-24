@@ -41,11 +41,11 @@ public abstract class BaseAuthenticationClient implements AuthenticationClient {
       if (!cache) {
          Header header = authenticateImpl(restService, username, password);
          userAuthenticationHeaderMap.put(authenticationKey, header);
-         LogApi.info("Successfully authenticated user: {}", username);
+         LogApi.info("API authentication succeeded.");
       } else {
          userAuthenticationHeaderMap.computeIfAbsent(authenticationKey, key -> {
             Header header = authenticateImpl(restService, username, password);
-            LogApi.info("Successfully authenticated user: {}", username);
+            LogApi.info("API authentication succeeded.");
             return header;
          });
       }

@@ -31,6 +31,7 @@ public class RestClientImpl implements RestClient {
 
    private static final long SLOW_REQUEST_THRESHOLD_MS = 2000;
    private static final String LOG_TEMPLATE_RESPONSE_BODY = "Response body: {}.";
+   private static final String HTML_BODY_OMITTED = "[HTML response body omitted]";
 
    /**
     * This configuration provides settings for API request execution, including logging behavior,
@@ -131,20 +132,31 @@ public class RestClientImpl implements RestClient {
       step("Response with status: {} received from endpoint: {}-{} in {}ms.",
             response.getStatusCode(), methodName, SensitiveDataMasker.mask(finalUrl), duration);
 
-      if (response.body() != null) {
-         String bodyStr = SensitiveDataMasker.mask(response.body().asPrettyString());
-         if (getApiConfig().logFullBody()) {
-            extended(LOG_TEMPLATE_RESPONSE_BODY, bodyStr);
-         } else {
-            int limit = Math.min(bodyStr.length(), getApiConfig().shortenBody());
-            extended(LOG_TEMPLATE_RESPONSE_BODY, bodyStr.substring(0, limit) + (bodyStr.length() > limit ? "..." : ""));
-         }
-      } else {
-         extended(LOG_TEMPLATE_RESPONSE_BODY, "");
+      String reportedBody = responseBodyForReporting(response);
+      if (!reportedBody.isEmpty() && !getApiConfig().logFullBody()) {
+         int limit = Math.min(reportedBody.length(), getApiConfig().shortenBody());
+         reportedBody = reportedBody.substring(0, limit) + (reportedBody.length() > limit ? "..." : "");
       }
+      extended(LOG_TEMPLATE_RESPONSE_BODY, reportedBody);
 
       extended("Response headers: {}.", response.getHeaders() != null
             ? SensitiveDataMasker.mask(response.getHeaders().toString()) : "");
+   }
+
+   /** Supplies a diagnostic body without modifying the response returned to the caller. */
+   protected String responseBodyForReporting(Response response) {
+      var body = response.getBody();
+      if (body == null) {
+         return "";
+      }
+      String contentType = response.getContentType();
+      if (contentType != null) {
+         String mediaType = contentType.split(";", 2)[0].strip();
+         if ("text/html".equalsIgnoreCase(mediaType) || "application/xhtml+xml".equalsIgnoreCase(mediaType)) {
+            return HTML_BODY_OMITTED;
+         }
+      }
+      return SensitiveDataMasker.mask(body.asPrettyString());
    }
 
    /**

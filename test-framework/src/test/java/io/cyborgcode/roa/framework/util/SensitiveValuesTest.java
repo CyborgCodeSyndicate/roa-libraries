@@ -32,7 +32,7 @@ class SensitiveValuesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"password", "passwd", "secret", "token", "authorization", "cookie",
+    @ValueSource(strings = {"username", "password", "passwd", "secret", "token", "authorization", "cookie",
           "site.password", "accessToken", "Proxy-Authorization", "SESSION_COOKIE"})
     @DisplayName("Should mask the values of sensitive names")
     void shouldMaskSensitiveNames(String name) {
@@ -42,7 +42,7 @@ class SensitiveValuesTest {
     @Test
     @DisplayName("Should return the value of an ordinary name unchanged")
     void shouldKeepOrdinaryValue() {
-        assertEquals("tester", SensitiveValues.maskIfSensitive("username", "tester"));
+        assertEquals("tester", SensitiveValues.maskIfSensitive("displayName", "tester"));
     }
 
     @Test

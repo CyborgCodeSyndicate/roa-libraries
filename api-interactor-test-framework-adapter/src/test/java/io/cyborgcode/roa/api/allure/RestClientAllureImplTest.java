@@ -1,7 +1,9 @@
 package io.cyborgcode.roa.api.allure;
 
 import io.cyborgcode.roa.api.allure.RestClientAllureImpl;
+import io.cyborgcode.roa.api.log.LogApi;
 import io.qameta.allure.Allure;
+import io.restassured.builder.ResponseBuilder;
 import io.restassured.http.Headers;
 import io.restassured.response.Response;
 import io.restassured.response.ResponseBody;
@@ -25,6 +27,7 @@ import org.mockito.quality.Strictness;
 
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -35,6 +38,28 @@ import static org.mockito.Mockito.when;
 @MockitoSettings(strictness = Strictness.LENIENT)
 @DisplayName("RestClientAllureImpl Tests")
 class RestClientAllureImplTest {
+   @ParameterizedTest
+   @ValueSource(strings = {"text/html; charset=UTF-8", "application/xhtml+xml"})
+   void reportsLoginHtmlWithoutExposingThePage(String contentType) {
+      String html = "<html><login :token=\"&quot;private-csrf&quot;\"></login></html>";
+      Response response = new ResponseBuilder().setStatusCode(200).setContentType(contentType).setBody(html).build();
+
+      try (MockedStatic<LogApi> logger = mockStatic(LogApi.class);
+           MockedStatic<Allure> allure = mockStatic(Allure.class)) {
+         allure.when(() -> Allure.step(anyString(), any(Allure.ThrowableRunnableVoid.class)))
+               .thenAnswer(call -> {
+                  call.getArgument(1, Allure.ThrowableRunnableVoid.class).run();
+                  return null;
+               });
+
+         new RestClientAllureImpl().printResponse("GET", "https://example.test/auth/login", response, 123L);
+
+         logger.verify(() -> LogApi.extended("Response body: {}.", "[HTML response body omitted]"));
+         allure.verify(() -> Allure.addAttachment("Response Body", "[HTML response body omitted]"));
+      }
+      assertEquals(html, response.asString());
+   }
+
    @Test
    void requestAttachmentsMaskAuthenticationValues() {
       StringBuilder attachments = new StringBuilder();

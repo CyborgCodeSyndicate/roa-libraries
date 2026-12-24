@@ -183,6 +183,8 @@ reporting.sensitive.keys=nationalId,x-api-key,account.id
 
 These comma-separated literal name fragments extend the defaults and match without case sensitivity. They apply to API headers/body/form/parameter diagnostics, framework object/configuration reporting, and UI input element names, labels and locators. The request or inserted value is unchanged. Unmarked input values remain visible. For a sensitive value without a descriptive element name or locator, use `input().insertSensitive(element, SensitiveData.of(value))` (`io.cyborgcode.roa.ui.components.input.SensitiveData`). Custom component logging must also avoid printing raw sensitive values.
 
+API and framework reporting also mask `username` fields. Authentication events omit credential values. The ROA API client's console diagnostics and Allure attachments omit HTML and XHTML response bodies. The caller can still read the original response.
+
 ## Author
 **Cyborg Code Syndicate 💍👨💻**
 

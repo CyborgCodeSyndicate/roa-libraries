@@ -102,6 +102,12 @@ class SensitiveDataMaskerTest {
    }
 
    @Test
+   void masksUsernameAndOtherLoginFieldsInFormBody() {
+      assertEquals("_token=\"[REDACTED]\"&username=\"[REDACTED]\"&password=\"[REDACTED]\"&name=visible",
+            SensitiveDataMasker.mask("_token=private-csrf&username=private-user&password=private-password&name=visible"));
+   }
+
+   @Test
    void masksJsonAndFormPasswordsWithoutChangingOrdinaryFields() {
       String json = SensitiveDataMasker.mask("{\"password\":\"private-value\",\"name\":\"test\"}");
       assertFalse(json.contains("private-value"));
