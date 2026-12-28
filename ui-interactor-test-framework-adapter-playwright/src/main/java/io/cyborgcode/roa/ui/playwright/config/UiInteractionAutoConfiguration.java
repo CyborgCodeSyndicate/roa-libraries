@@ -1,10 +1,14 @@
 package io.cyborgcode.roa.ui.playwright.config;
 
+import com.microsoft.playwright.Browser;
 import io.cyborgcode.roa.ui.playwright.session.UiSession;
 import io.cyborgcode.roa.ui.playwright.session.config.SessionConfig;
 import io.cyborgcode.roa.ui.playwright.session.factory.UiSessionFactory;
 import io.cyborgcode.roa.ui.playwright.validator.UiTableValidatorImpl;
 import io.cyborgcode.roa.ui.validator.UiTableValidator;
+import java.util.function.Consumer;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
@@ -28,6 +32,24 @@ import static io.cyborgcode.roa.ui.playwright.config.UiConfigHolder.getPlaywrigh
 public class UiInteractionAutoConfiguration {
 
    /**
+    * Optional test/project bean named {@code playwrightContextOptionsCustomizer}.
+    * Its callback runs for each new context, after configured defaults and before
+    * the first page. It applies to sessions in this Spring configuration; it is
+    * not a per-test-method override. Create mutable option values in the callback.
+    *
+    * <p>For example, in a Spring configuration imported by the tests:
+    * <pre>{@code
+    * @Bean("playwrightContextOptionsCustomizer")
+    * Consumer<Browser.NewContextOptions> contextOptions() {
+    *    return options -> options.setLocale("en-GB").setViewportSize(800, 600);
+    * }
+    * }</pre>
+    */
+   @Autowired(required = false)
+   @Qualifier("playwrightContextOptionsCustomizer")
+   private Consumer<Browser.NewContextOptions> contextOptionsCustomizer;
+
+   /**
     * Provides a lazily initialized and prototype-scoped {@link UiSession} bean.
     *
     * <p>This method creates a Playwright session based on the core and Playwright-specific
@@ -43,6 +65,12 @@ public class UiInteractionAutoConfiguration {
       return UiSessionFactory.createSession(
             getUiConfig().browserType(),
             SessionConfig.builder()
+                  .baseUrl(getUiConfig().baseUrl())
+                  .contextOptionsCustomizer(options -> {
+                     if (contextOptionsCustomizer != null) {
+                        contextOptionsCustomizer.accept(options);
+                     }
+                  })
                   .headless(getUiConfig().headless())
                   .remote(getUiConfig().remoteBrowserUrl() != null && !getUiConfig().remoteBrowserUrl().isEmpty())
                   .remoteBrowserUrl(getUiConfig().remoteBrowserUrl())

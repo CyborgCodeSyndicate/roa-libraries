@@ -1,5 +1,6 @@
 package io.cyborgcode.roa.ui.playwright.session.config;
 
+import com.microsoft.playwright.Browser;
 import java.util.function.Consumer;
 import lombok.Builder;
 import lombok.Getter;
@@ -90,6 +91,24 @@ public class SessionConfig {
     */
    @Builder.Default
    private final boolean ignoreHttpsErrors = false;
+
+   /**
+    * Base URL used by Playwright to resolve relative navigation and URL matching.
+    * Null or blank leaves Playwright's base URL unset. The Spring adapter supplies
+    * the existing {@code ui.base.url}; direct builder usage does not load properties.
+    */
+   @Builder.Default
+   private final String baseUrl = "";
+
+   /**
+    * Optional customizer applied to fresh context options after ROA defaults and
+    * before context creation (and therefore before its first page is created).
+    * Explicit settings win over defaults; maps and lists follow Playwright's
+    * replacement semantics. Null means no customization. This does not customize
+    * browser launch options. Create mutable option values inside the callback
+    * when reusing this configuration across sessions.
+    */
+   private final Consumer<Browser.NewContextOptions> contextOptionsCustomizer;
 
    /**
     * The default timeout for Playwright actions in milliseconds.

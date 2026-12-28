@@ -145,7 +145,11 @@ public class UiTestExtension extends UiTestExtensionCore<PwBy, Page, PwElement> 
             BrowserContext browserContext = page.context();
             testName = context.getDisplayName();
             tracePath = saveTraceIfNeeded(browserContext, config, testFailed, testName);
-            videoPath = getVideoPath(page);
+            try {
+               videoPath = getVideoPath(page);
+            } catch (RuntimeException e) {
+               LogUi.error("Failed to look up video for test '{}': {}", testName, e.getMessage());
+            }
          } finally {
             if (!kept) {
                session.close();

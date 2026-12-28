@@ -3,6 +3,7 @@ package io.cyborgcode.roa.ui.playwright.extensions;
 import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.Request;
 import com.microsoft.playwright.Route;
 import com.microsoft.playwright.Tracing;
@@ -26,6 +27,8 @@ import io.cyborgcode.roa.ui.playwright.service.fluent.UiServiceFluent;
 import io.cyborgcode.roa.ui.playwright.service.fluent.SuperUiServiceFluent;
 import io.cyborgcode.utilities.reflections.ReflectionUtil;
 import io.cyborgcode.roa.ui.playwright.session.UiSession;
+import io.qameta.allure.Allure;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -132,6 +135,42 @@ class UiTestExtensionBehaviorTest {
          verify(tracing).stop(any(Tracing.StopOptions.class));
          verify(fixture.session).close();
          assertFalse(Files.exists(videoPath));
+      }
+   }
+
+   @Test
+   void failedTestAttachesTraceWhenVideoPathLookupFails() throws Exception {
+      Fixture fixture = fixture();
+      UiConfig config = mock(UiConfig.class);
+      Tracing tracing = mock(Tracing.class);
+      Video video = mock(Video.class);
+      when(fixture.context.getExecutionException()).thenReturn(Optional.of(new AssertionError("failed")));
+      when(config.tracesOnFailedTest()).thenReturn(true);
+      when(fixture.browserContext.tracing()).thenReturn(tracing);
+      when(fixture.page.video()).thenReturn(video);
+      when(video.path()).thenThrow(new PlaywrightException("Video path is unavailable for remote browsers"));
+
+      try (var spring = mockStatic(SpringExtension.class);
+           var configuration = mockStatic(UiConfigHolder.class);
+           var allure = mockStatic(Allure.class)) {
+         spring.when(() -> SpringExtension.getApplicationContext(fixture.context))
+               .thenReturn(fixture.applicationContext);
+         configuration.when(UiConfigHolder::getPlaywrightConfig).thenReturn(config);
+
+         new UiTestExtension().closeDriverIfNotKept(fixture.context);
+
+         var stopOptions = ArgumentCaptor.forClass(Tracing.StopOptions.class);
+         verify(tracing).stop(stopOptions.capture());
+         Path tracePath = stopOptions.getValue().path;
+         try {
+            verify(video).path();
+            verify(fixture.session).close();
+            allure.verify(() -> Allure.addAttachment(eq("Trace - example: failed/test"),
+                  eq("application/zip"), any(InputStream.class), eq(".zip")));
+            assertFalse(Files.exists(tracePath));
+         } finally {
+            Files.deleteIfExists(tracePath);
+         }
       }
    }
 

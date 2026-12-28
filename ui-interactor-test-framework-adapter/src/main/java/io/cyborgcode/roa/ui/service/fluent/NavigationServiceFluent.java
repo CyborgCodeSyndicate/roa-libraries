@@ -3,10 +3,16 @@ package io.cyborgcode.roa.ui.service.fluent;
 import io.cyborgcode.roa.ui.selenium.smart.SmartWebDriver;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.qameta.allure.Allure;
+import java.net.MalformedURLException;
+import java.net.URI;
+import java.net.URL;
 import java.util.Objects;
+import java.util.regex.Pattern;
 import org.assertj.core.api.Assertions;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.NoSuchWindowException;
+
+import static io.cyborgcode.roa.ui.config.UiConfigHolder.getUiConfig;
 
 /**
  * A fluent service class for handling navigation-related actions in a web automation framework.
@@ -20,6 +26,8 @@ import org.openqa.selenium.NoSuchWindowException;
  */
 @SuppressWarnings({"java:S5960", "unchecked"})
 public class NavigationServiceFluent<T extends UiServiceFluent<?>> {
+
+   private static final Pattern URL_SCHEME = Pattern.compile("[a-zA-Z][a-zA-Z0-9+.-]*:");
 
    private final T uiServiceFluent;
    private final SmartWebDriver driver;
@@ -36,17 +44,58 @@ public class NavigationServiceFluent<T extends UiServiceFluent<?>> {
    }
 
    /**
-    * Navigates to the specified URL and maximizes the browser window.
+    * Maximizes the browser window and navigates to a URL or a path relative to {@code ui.base.url}.
     *
     * @param url The URL to navigate to.
     * @return The fluent UI service instance.
     */
    public T navigate(String url) {
+      String targetUrl = resolveNavigationUrl(url);
       Allure.step("[UI - Navigation] Navigate to the URL and maximize the browser window");
 
       driver.manage().window().maximize();
-      driver.get(url);
+      driver.get(targetUrl);
       return uiServiceFluent;
+   }
+
+   private static String resolveNavigationUrl(String url) {
+      if (url == null || URL_SCHEME.matcher(url.stripLeading()).lookingAt()) {
+         return url;
+      }
+
+      URI base = requireNavigationBaseUrl();
+      URI reference = URI.create(url);
+      if (reference.getRawAuthority() == null && reference.getRawPath().isEmpty()) {
+         // Query-only and fragment-only references keep the base path.
+         String baseDocument = base.toString().split("#", 2)[0];
+         if (reference.getRawQuery() != null) {
+            baseDocument = baseDocument.split("[?]", 2)[0];
+         }
+         return baseDocument + reference;
+      }
+      return base.resolve(reference).toString();
+   }
+
+   private static URI requireNavigationBaseUrl() {
+      String configured = getUiConfig().baseUrl();
+      String message = "Relative navigation requires ui.base.url to be an absolute HTTP or HTTPS URL.";
+      URI base;
+      URL address;
+      try {
+         base = URI.create(configured == null ? "" : configured.strip());
+         address = base.toURL();
+      } catch (IllegalArgumentException | MalformedURLException invalidBase) {
+         throw new IllegalArgumentException(message, invalidBase);
+      }
+      if (address.getHost().isBlank()
+            || !("http".equalsIgnoreCase(address.getProtocol()) || "https".equalsIgnoreCase(address.getProtocol()))) {
+         throw new IllegalArgumentException(message);
+      }
+      // Browser URLs require an unsigned port.
+      if (address.getPort() > 65_535 || address.getAuthority().matches(".*:[+-][0-9]+")) {
+         throw new IllegalArgumentException("ui.base.url must use a port from 0 to 65535.");
+      }
+      return base;
    }
 
    /**

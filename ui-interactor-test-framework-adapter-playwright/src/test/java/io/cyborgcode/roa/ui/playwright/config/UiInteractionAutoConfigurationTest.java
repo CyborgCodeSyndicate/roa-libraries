@@ -20,6 +20,7 @@ class UiInteractionAutoConfigurationTest {
       UiConfig playwright = mock(UiConfig.class);
       UiSession session = mock(UiSession.class);
       when(core.browserType()).thenReturn("CHROMIUM");
+      when(core.baseUrl()).thenReturn("https://app.test");
       when(core.headless()).thenReturn(true);
       when(core.remoteBrowserUrl()).thenReturn("ws://browser.test");
       when(playwright.browserChannel()).thenReturn("chrome");
@@ -49,6 +50,7 @@ class UiInteractionAutoConfigurationTest {
          ArgumentCaptor<SessionConfig> options = ArgumentCaptor.forClass(SessionConfig.class);
          factory.verify(() -> UiSessionFactory.createSession(eq("CHROMIUM"), options.capture()));
          SessionConfig actual = options.getValue();
+         assertEquals("https://app.test", actual.getBaseUrl());
          assertTrue(actual.isHeadless());
          assertTrue(actual.isRemote());
          assertEquals("ws://browser.test", actual.getRemoteBrowserUrl());

@@ -779,11 +779,64 @@ Best practices:
   (honouring headless/remote settings from `UiConfig`).
 - registers a lazy `UiTableValidator` bean used by table assertions.
 
-Override either bean in your Spring test context if you need custom driver options or validators.
+Override the validator bean in your Spring test context if you need a custom validator.
 
 **Framework configuration (`config.properties` / `system.properties`):**
 - inherits all keys from `ui-interactor` (browser.type, headless, wait.duration.in.seconds, project.package, component default types).
 - adds `screenshot.on.passed.test` (boolean, default `false`) through `UiFrameworkConfig` to opt-in screenshots on successful tests.
+
+### Customize Selenium browser options
+
+Define an optional Spring bean named `seleniumDriverOptionsCustomizer` in your
+test project. For example, import `BrowserSettings` on your `@UI` test class
+with `@Import(BrowserSettings.class)`.
+
+```java
+import java.time.Duration;
+import java.util.function.Consumer;
+import org.openqa.selenium.remote.AbstractDriverOptions;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+
+@TestConfiguration
+public class BrowserSettings {
+
+   @Bean("seleniumDriverOptionsCustomizer")
+   Consumer<AbstractDriverOptions<?>> driverOptions() {
+      return options -> options.setPageLoadTimeout(Duration.ofSeconds(20));
+   }
+}
+```
+
+ROA calls the bean once for each new driver created with that Spring configuration.
+It receives the selected browser's options after the driver's defaults are populated
+and before the local browser starts or the session request is sent to Grid.
+
+### Navigate relative to the application URL
+
+Set `ui.base.url` in your UI properties. For a Grid run, also set
+`remote.driver.url` to your Grid endpoint.
+
+```properties
+ui.base.url=https://qa.example.test
+remote.driver.url=http://selenium-grid:4444
+```
+
+With this configuration, `getNavigation().navigate("/checkout")` opens
+`https://qa.example.test/checkout`. Full URLs are passed through as supplied.
+If the base URL includes a directory, use a trailing slash and a path such as
+`./checkout` to stay in that directory. Relative navigation requires an absolute
+HTTP or HTTPS base URL. For Grid, the browser node needs access to the application
+host.
+
+### Deferred browser settings
+
+Time zone, simulated geolocation, and custom request headers need setup on an
+active browser before the first application navigation. Consistent locale
+behavior and fixed window sizing also need separate support. A browser can
+accept an initial size through its launch options, and ROA currently maximizes
+the window at startup and during fluent navigation. These settings need separate
+compatibility checks for local Chrome, Edge, and Grid.
 
 ---
 

@@ -6,7 +6,11 @@ import io.cyborgcode.roa.ui.selenium.listeners.WebDriverEventListener;
 import io.cyborgcode.roa.ui.selenium.smart.SmartWebDriver;
 import io.cyborgcode.roa.ui.validator.UiTableValidator;
 import io.cyborgcode.roa.ui.validator.UiTableValidatorImpl;
+import java.util.function.Consumer;
+import org.openqa.selenium.remote.AbstractDriverOptions;
 import org.openqa.selenium.support.events.EventFiringDecorator;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
@@ -28,6 +32,11 @@ import static io.cyborgcode.roa.ui.config.UiConfigHolder.getUiConfig;
 @Configuration
 public class UiInteractionAutoConfiguration {
 
+   /** Optional consumer hook for the native options of each new local or Grid session. */
+   @Autowired(required = false)
+   @Qualifier("seleniumDriverOptionsCustomizer")
+   private Consumer<AbstractDriverOptions<?>> driverOptionsCustomizer;
+
    /**
     * Provides a lazily initialized and prototype-scoped {@link SmartWebDriver} bean.
     *
@@ -48,6 +57,7 @@ public class UiInteractionAutoConfiguration {
                         .headless(getUiConfig().headless())
                         .remote(getUiConfig().remoteDriverUrl() != null && !getUiConfig().remoteDriverUrl().isEmpty())
                         .remoteUrl(getUiConfig().remoteDriverUrl())
+                        .optionsCustomizer(driverOptionsCustomizer)
                         .eventFiringDecorator(new EventFiringDecorator<>(new WebDriverEventListener()))
                         .build()
             )

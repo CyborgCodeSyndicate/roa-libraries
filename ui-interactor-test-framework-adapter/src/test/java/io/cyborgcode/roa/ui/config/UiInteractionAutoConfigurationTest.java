@@ -7,14 +7,21 @@ import io.cyborgcode.roa.ui.validator.UiTableValidator;
 import io.cyborgcode.roa.ui.validator.UiTableValidatorImpl;
 import io.cyborgcode.roa.ui.config.UiInteractionAutoConfiguration;
 import java.lang.reflect.Method;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.openqa.selenium.PageLoadStrategy;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
+import org.openqa.selenium.remote.AbstractDriverOptions;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.context.annotation.Scope;
@@ -26,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mockStatic;
@@ -98,6 +106,61 @@ class UiInteractionAutoConfigurationTest {
 
          // Verify the WebDriverFactory was called with the correct parameters
          mockedWebDriverFactory.verify(() -> WebDriverFactory.createDriver(eq("chrome"), any(WebDriverConfig.class)));
+      }
+   }
+
+   @ParameterizedTest
+   @CsvSource({"false, false", "false, true", "true, true"})
+   void springAppliesOnlyTheNamedCustomizerToLocalOrGridDrivers(boolean remote, boolean customizerPresent) {
+      String remoteUrl = remote ? "http://grid.test:4444" : "";
+      when(mockUiConfig.browserType()).thenReturn("CHROME");
+      when(mockUiConfig.remoteDriverUrl()).thenReturn(remoteUrl);
+      ChromeOptions options = new ChromeOptions();
+
+      try (var configHolder = mockStatic(UiConfigHolder.class);
+           var driverFactory = mockStatic(WebDriverFactory.class);
+           var spring = new AnnotationConfigApplicationContext()) {
+         configHolder.when(UiConfigHolder::getUiConfig).thenReturn(mockUiConfig);
+         driverFactory.when(() -> WebDriverFactory.createDriver(eq("CHROME"), any(WebDriverConfig.class)))
+               .thenAnswer(invocation -> {
+                  WebDriverConfig<AbstractDriverOptions<?>> config = invocation.getArgument(1);
+                  assertEquals(remote, config.isRemote());
+                  assertEquals(remoteUrl, config.getRemoteUrl());
+                  if (config.getOptionsCustomizer() != null) {
+                     config.getOptionsCustomizer().accept(options);
+                  }
+                  return mockDriver;
+               });
+         spring.register(UiInteractionAutoConfiguration.class, UnrelatedOptions.class);
+         if (customizerPresent) {
+            spring.register(ConsumerOptions.class);
+         }
+         spring.refresh();
+         driverFactory.verifyNoInteractions();
+         assertSame(mockDriver, spring.getBean(SmartWebDriver.class).getOriginal());
+         assertEquals(customizerPresent ? PageLoadStrategy.EAGER : null, options.getCapability("pageLoadStrategy"));
+         if (customizerPresent) {
+            assertEquals(1, spring.getBean(ConsumerOptions.class).calls);
+         }
+      }
+   }
+
+   static class ConsumerOptions {
+      private int calls;
+
+      @Bean("seleniumDriverOptionsCustomizer")
+      Consumer<AbstractDriverOptions<?>> driverOptions() {
+         return options -> {
+            calls++;
+            options.setPageLoadStrategy(PageLoadStrategy.EAGER);
+         };
+      }
+   }
+
+   static class UnrelatedOptions {
+      @Bean
+      Consumer<AbstractDriverOptions<?>> unrelatedOptions() {
+         return options -> fail("Only the named Selenium customizer should run");
       }
    }
 

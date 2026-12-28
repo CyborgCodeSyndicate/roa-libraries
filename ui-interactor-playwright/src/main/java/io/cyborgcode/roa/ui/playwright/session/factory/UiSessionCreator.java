@@ -11,6 +11,8 @@ import io.cyborgcode.roa.ui.playwright.session.UiSession;
 import io.cyborgcode.roa.ui.playwright.session.base.BrowserProvider;
 import io.cyborgcode.roa.ui.playwright.session.config.SessionConfig;
 import java.nio.file.Paths;
+import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * Responsible for creating and configuring {@link UiSession} instances.
@@ -24,6 +26,8 @@ import java.nio.file.Paths;
  * @author Cyborg Code Syndicate 💍👨💻
  */
 public class UiSessionCreator {
+
+   private static final Pattern BASE_URL_AUTHORITY = Pattern.compile("[a-zA-Z][a-zA-Z0-9+.-]*://([^/?#\\\\]+)");
 
    /**
     * Creates a new {@link UiSession} using the specified configuration and browser provider.
@@ -42,7 +46,8 @@ public class UiSessionCreator {
       BrowserContext browserContext = null;
       try {
          browser = createBrowser(playwright, config, provider);
-         browserContext = createBrowserContext(browser, config);
+         final Browser.NewContextOptions contextOptions = createContextOptions(config);
+         browserContext = browser.newContext(contextOptions);
          final Page page = createPage(browserContext, config);
 
          if (config.isEnableTracing()) {
@@ -108,23 +113,50 @@ public class UiSessionCreator {
    }
 
    /**
-    * Creates and configures a browser context.
+    * Builds context options, applying the customizer exactly once before context creation.
     *
-    * @param browser The browser instance.
-    * @param config  The session configuration.
-    * @return The created {@link BrowserContext}.
+    * @param config The session configuration.
+    * @return The resolved native options.
     */
-   private BrowserContext createBrowserContext(final Browser browser, final SessionConfig config) {
+   private Browser.NewContextOptions createContextOptions(final SessionConfig config) {
       final Browser.NewContextOptions contextOptions = new Browser.NewContextOptions()
             .setViewportSize(config.getViewportWidth(), config.getViewportHeight())
             .setIgnoreHTTPSErrors(config.isIgnoreHttpsErrors());
+
+      if (config.getBaseUrl() != null && !config.getBaseUrl().isBlank()) {
+         contextOptions.setBaseURL(config.getBaseUrl());
+      }
 
       if (config.isRecordVideo()) {
          contextOptions.setRecordVideoDir(Paths.get(config.getVideoDir()));
          LogUi.info("Video recording enabled. Output directory: '{}'", config.getVideoDir());
       }
 
-      return browser.newContext(contextOptions);
+      Optional.ofNullable(config.getContextOptionsCustomizer()).ifPresent(customizer -> customizer.accept(contextOptions));
+      validateBaseUrlPort(contextOptions.baseURL);
+
+      return contextOptions;
+   }
+
+   private static void validateBaseUrlPort(String baseUrl) {
+      if (baseUrl == null) {
+         return;
+      }
+      var url = BASE_URL_AUTHORITY.matcher(baseUrl.strip());
+      if (!url.lookingAt()) {
+         return;
+      }
+      String authority = url.group(1);
+      int portSeparator = authority.lastIndexOf(':');
+      if (portSeparator <= Math.max(authority.lastIndexOf('@'), authority.lastIndexOf(']'))
+            || portSeparator == authority.length() - 1) {
+         return;
+      }
+
+      String port = authority.substring(portSeparator + 1);
+      if (!port.matches("0*[0-9]{1,5}") || Integer.parseInt(port) > 65_535) {
+         throw new IllegalArgumentException("Playwright base URL (ui.base.url or setBaseURL) must use a port from 0 to 65535.");
+      }
    }
 
    /**

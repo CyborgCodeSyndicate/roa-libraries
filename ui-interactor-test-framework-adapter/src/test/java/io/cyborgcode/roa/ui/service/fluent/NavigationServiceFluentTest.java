@@ -1,6 +1,8 @@
 package io.cyborgcode.roa.ui.service.fluent;
 
 import io.cyborgcode.roa.ui.BaseUnitUITest;
+import io.cyborgcode.roa.ui.config.UiConfig;
+import io.cyborgcode.roa.ui.config.UiConfigHolder;
 import io.cyborgcode.roa.ui.selenium.smart.SmartWebDriver;
 import io.cyborgcode.roa.ui.service.fluent.NavigationServiceFluent;
 import io.cyborgcode.roa.ui.service.fluent.UiServiceFluent;
@@ -11,6 +13,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -26,6 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -81,6 +89,73 @@ class NavigationServiceFluentTest extends BaseUnitUITest {
       verify(window).maximize();
       verify(driver).get(url);
       assertThat(result).isSameAs(uiServiceFluent);
+   }
+
+   @ParameterizedTest
+   @CsvSource({
+         "https://qa.example.test/shop/, /checkout, https://qa.example.test/checkout",
+         "https://b\u00fccher.example:8443/shop/, ./checkout, https://b\u00fccher.example:8443/shop/checkout",
+         "https://qa.example.test:65535, /checkout, https://qa.example.test:65535/checkout",
+         "https://qa.example.test/shop/, ./checkout, https://qa.example.test/shop/checkout",
+         "https://qa.example.test/shop/cart?mode=guest#review, ?mode=member, https://qa.example.test/shop/cart?mode=member",
+         "https://qa.example.test/shop/cart?mode=guest#review, #payment, https://qa.example.test/shop/cart?mode=guest#payment",
+         "https://qa.example.test/shop/cart?mode=guest#review, '', https://qa.example.test/shop/cart?mode=guest"
+   })
+   void navigateResolvesRelativeUrls(String baseUrl, String path, String expectedUrl) {
+      UiConfig config = mock(UiConfig.class);
+      when(config.baseUrl()).thenReturn(baseUrl);
+      try (var configHolder = mockStatic(UiConfigHolder.class)) {
+         configHolder.when(UiConfigHolder::getUiConfig).thenReturn(config);
+
+         assertThat(sut.navigate(path)).isSameAs(uiServiceFluent);
+
+         verify(window).maximize();
+         verify(driver).get(expectedUrl);
+      }
+   }
+
+   @ParameterizedTest
+   @ValueSource(strings = {"65536", "-1", "+443"})
+   void navigateRejectsInvalidBaseUrlPortsBeforeCallingTheDriver(String port) {
+      UiConfig config = mock(UiConfig.class);
+      when(config.baseUrl()).thenReturn("https://qa.example.test:" + port);
+      try (var configHolder = mockStatic(UiConfigHolder.class)) {
+         configHolder.when(UiConfigHolder::getUiConfig).thenReturn(config);
+
+         var error = assertThrows(IllegalArgumentException.class, () -> sut.navigate("/checkout"));
+
+         assertThat(error).hasMessageContaining("ui.base.url").hasMessageContaining("port");
+         verify(window, never()).maximize();
+         verify(driver, never()).get(any());
+      }
+   }
+
+   @ParameterizedTest
+   @NullAndEmptySource
+   @ValueSource(strings = {"   ", "/shop/", "https://", "ftp://qa.example.test"})
+   void navigateRejectsRelativeUrlsWithoutAUsableBaseUrl(String baseUrl) {
+      UiConfig config = mock(UiConfig.class);
+      when(config.baseUrl()).thenReturn(baseUrl);
+      try (var configHolder = mockStatic(UiConfigHolder.class)) {
+         configHolder.when(UiConfigHolder::getUiConfig).thenReturn(config);
+
+         var error = assertThrows(IllegalArgumentException.class, () -> sut.navigate("/checkout"));
+
+         assertThat(error).hasMessageContaining("ui.base.url");
+         verify(window, never()).maximize();
+         verify(driver, never()).get(any());
+      }
+   }
+
+   @Test
+   void navigatePassesAnAbsoluteBrowserUrlThroughWithoutLoadingBaseConfiguration() {
+      String url = "data:text/html,<h1>Checkout</h1>";
+      try (var configHolder = mockStatic(UiConfigHolder.class)) {
+         sut.navigate(url);
+
+         configHolder.verifyNoInteractions();
+         verify(driver).get(url);
+      }
    }
 
    @Test

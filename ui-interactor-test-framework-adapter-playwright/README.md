@@ -324,3 +324,42 @@ ordinary mismatches.
 The retry configuration applies to the Playwright component validations
 listed here. Table and network response validations have their own existing
 behavior.
+
+## Context settings
+
+The existing `ui.base.url` is passed into the Playwright context. A Spring
+configuration loaded by the tests can optionally supply:
+
+```java
+@Bean("playwrightContextOptionsCustomizer")
+Consumer<Browser.NewContextOptions> contextOptions() {
+   return options -> options
+         .setTimezoneId("Europe/Skopje")
+         .setLocale("en-GB")
+         .setExtraHTTPHeaders(Map.of("X-Tenant", "company-a"));
+}
+```
+
+ROA applies property defaults, then this customizer, then creates the context
+and its first page. Explicit customizer values win; collection setters replace
+their collection rather than merging it. Browser launch settings use the
+separate launch configuration.
+
+### Video recordings in Allure
+
+For local Playwright sessions, add these settings to the properties file
+selected by `playwright.config.file` to attach recordings from failed tests to
+Allure:
+
+```properties
+record.video=true
+video.dir=target/videos
+```
+
+ROA removes the local recording it processes after the test. Set
+`video.on.successful.test=true` to attach recordings from passing tests too.
+
+If you enable recording only through `setRecordVideoDir(...)` in
+`playwrightContextOptionsCustomizer`, your project manages the recorded files.
+Keep `record.video=true` when using the bean to customize recordings you want
+ROA to attach and clean up.
