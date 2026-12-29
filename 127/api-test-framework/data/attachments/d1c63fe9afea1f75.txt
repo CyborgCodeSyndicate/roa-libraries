@@ -1,0 +1,47 @@
+Date=Tue, 29 Dec 2026 17:09:44 GMT
+Content-Type=application/json; charset=utf-8
+Transfer-Encoding=chunked
+Connection=keep-alive
+access-control-allow-origin=*
+access-control-expose-headers=Retry-After,X-Request-ID,Link,X-Total-Count,RateLimit-Limit,RateLimit-Remaining,RateLimit-Reset,RateLimit-Policy,X-RateLimit-Limit,X-RateLimit-Remaining,X-RateLimit-Reset
+Cache-Control=public, max-age=30
+cdn-cache-control=no-store
+cross-origin-opener-policy=same-origin
+cross-origin-resource-policy=cross-origin
+etag=W/"5a9-i0fxPLvBElSCCsedcafpQl05IHg"
+link=<https://reqres.in/openapi.json>; rel="service-desc", <https://reqres.in/docs>; rel="service-doc"
+link=<https://reqres.in/api/users?page=1>; rel="first", <https://reqres.in/api/users?page=1>; rel="prev", <https://reqres.in/api/users?page=2>; rel="last"
+nel={"report_to":"heroku-nel","response_headers":["Via"],"max_age":3600,"success_fraction":0.01,"failure_fraction":0.1}
+origin-agent-cluster=?1
+ratelimit-limit=20
+ratelimit-policy=20;w=60
+ratelimit-remaining=19
+ratelimit-reset=60
+referrer-policy=strict-origin-when-cross-origin
+report-to={"group":"heroku-nel","endpoints":[{"url":"https://nel.heroku.com/reports?s=wNa8aoBAl9qE0PsT8imuWGyyiS8nSrJphqb%2F%2FOhAUKA%3D\u0026sid=c4c9725f-1ab0-44d8-820f-430df2718e11\u0026ts=1798564184"}],"max_age":3600}
+reporting-endpoints=heroku-nel="https://nel.heroku.com/reports?s=wNa8aoBAl9qE0PsT8imuWGyyiS8nSrJphqb%2F%2FOhAUKA%3D&sid=c4c9725f-1ab0-44d8-820f-430df2718e11&ts=1798564184"
+Server=cloudflare
+strict-transport-security=max-age=31536000; includeSubDomains
+via=2.0 heroku-router
+x-content-type-options=nosniff
+x-dns-prefetch-control=off
+x-download-options=noopen
+x-frame-options=DENY
+x-permitted-cross-domain-policies=none
+x-powered-by=ReqRes.in - Deploy backends in 30 seconds
+x-ratelimit-limit=250
+x-ratelimit-remaining=237
+x-ratelimit-reset=1798588800
+x-reqres-docs=https://reqres.in
+x-reqres-message=This API is powered by ReqRes. Deploy your own backend in 30 seconds!
+x-reqres-notice=Using ReqRes at work? A commercial licence covers it, with higher limits for CI -> https://reqres.in/commercial?src=api-notice
+x-reqres-templates=https://app.reqres.in/templates
+x-reqres-tip=Create your own backend with persistent data - app.reqres.in/dashboard
+x-reqres-upgrade=https://app.reqres.in/upgrade
+x-request-id=b0539e53-0273-1a5a-bcc5-94f85d4ab34b
+x-robots-tag=noindex, nofollow
+x-total-count=12
+x-xss-protection=0
+cf-cache-status=BYPASS
+Content-Encoding=gzip
+CF-RAY=a71a6a0669f3effa-EWR
