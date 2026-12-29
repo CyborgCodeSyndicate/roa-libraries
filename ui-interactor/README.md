@@ -2100,7 +2100,7 @@ List<User> users = tables.readTable(User.class, nameField, emailField);
 | `headless` | Owner | `false`        | No | `-Dheadless=true` |
 | `remote.driver.url` | Owner | (local)     | No | `-Dremote.driver.url=http://localhost:4444/wd/hub` |
 | `wait.duration.in.seconds` | Owner | **NO DEFAULT** | **Yes** | `-Dwait.duration.in.seconds=10` |
-| `project.package` | Owner | **NO DEFAULT** | **Yes** | `-Dproject.package=io.cyborgcode` |
+| `project.packages` | Owner | **NO DEFAULT** | **Yes** | `-Dproject.packages=io.cyborgcode` |
 | `input.default.type` | Owner | **NO DEFAULT** | If using input | class name of enum constant |
 | `button.default.type` | Owner | **NO DEFAULT** | If using button | class name of enum constant |
 | `checkbox.default.type` | Owner | **NO DEFAULT** | If using checkbox | class name of enum constant |

@@ -1,6 +1,7 @@
 package io.cyborgcode.roa.api.client;
 
 import io.cyborgcode.roa.api.log.LogApi;
+import io.cyborgcode.roa.api.log.SensitiveDataMasker;
 import io.restassured.http.Method;
 import io.restassured.path.json.JsonPath;
 import io.restassured.response.Response;
@@ -30,6 +31,7 @@ public class RestClientImpl implements RestClient {
 
    private static final long SLOW_REQUEST_THRESHOLD_MS = 2000;
    private static final String LOG_TEMPLATE_RESPONSE_BODY = "Response body: {}.";
+   private static final String HTML_BODY_OMITTED = "[HTML response body omitted]";
 
    /**
     * This configuration provides settings for API request execution, including logging behavior,
@@ -73,7 +75,7 @@ public class RestClientImpl implements RestClient {
          throw new IllegalArgumentException("RequestSpecification is not of type FilterableRequestSpecification");
       }
 
-      String url = filterableSpec.getURI();
+      String url = SensitiveDataMasker.mask(filterableSpec.getURI());
       String methodName = method.name();
 
       String rawRequestBody = Optional.ofNullable(filterableSpec.getBody()).map(Object::toString).orElse(null);
@@ -83,7 +85,8 @@ public class RestClientImpl implements RestClient {
             .map(Object::toString)
             .orElse("");
 
-      printRequest(methodName, url, prettyRequestBody, requestHeaders);
+      printRequest(methodName, url, SensitiveDataMasker.mask(prettyRequestBody),
+            SensitiveDataMasker.mask(requestHeaders));
 
       long startTime = currentTimeNanos();
 
@@ -111,9 +114,9 @@ public class RestClientImpl implements RestClient {
     * @param headers    The request headers.
     */
    protected void printRequest(final String methodName, final String finalUrl, String body, String headers) {
-      step("Sending request to endpoint {}-{}.", methodName, finalUrl);
-      extended("Request body: {}.", body != null ? body : "");
-      extended("Request headers: {}.", headers != null ? headers : "");
+      step("Sending request to endpoint {}-{}.", methodName, SensitiveDataMasker.mask(finalUrl));
+      extended("Request body: {}.", body != null ? SensitiveDataMasker.mask(body) : "");
+      extended("Request headers: {}.", headers != null ? SensitiveDataMasker.mask(headers) : "");
    }
 
    /**
@@ -127,21 +130,33 @@ public class RestClientImpl implements RestClient {
    protected void printResponse(final String methodName, final String finalUrl, final Response response,
                                 final long duration) {
       step("Response with status: {} received from endpoint: {}-{} in {}ms.",
-            response.getStatusCode(), methodName, finalUrl, duration);
+            response.getStatusCode(), methodName, SensitiveDataMasker.mask(finalUrl), duration);
 
-      if (response.body() != null) {
-         String bodyStr = response.body().asPrettyString();
-         if (getApiConfig().logFullBody()) {
-            extended(LOG_TEMPLATE_RESPONSE_BODY, bodyStr);
-         } else {
-            int limit = Math.min(bodyStr.length(), getApiConfig().shortenBody());
-            extended(LOG_TEMPLATE_RESPONSE_BODY, bodyStr.substring(0, limit) + (bodyStr.length() > limit ? "..." : ""));
-         }
-      } else {
-         extended(LOG_TEMPLATE_RESPONSE_BODY, "");
+      String reportedBody = responseBodyForReporting(response);
+      if (!reportedBody.isEmpty() && !getApiConfig().logFullBody()) {
+         int limit = Math.min(reportedBody.length(), getApiConfig().shortenBody());
+         reportedBody = reportedBody.substring(0, limit) + (reportedBody.length() > limit ? "..." : "");
       }
+      extended(LOG_TEMPLATE_RESPONSE_BODY, reportedBody);
 
-      extended("Response headers: {}.", response.getHeaders() != null ? response.getHeaders().toString() : "");
+      extended("Response headers: {}.", response.getHeaders() != null
+            ? SensitiveDataMasker.mask(response.getHeaders().toString()) : "");
+   }
+
+   /** Supplies a diagnostic body without modifying the response returned to the caller. */
+   protected String responseBodyForReporting(Response response) {
+      var body = response.getBody();
+      if (body == null) {
+         return "";
+      }
+      String contentType = response.getContentType();
+      if (contentType != null) {
+         String mediaType = contentType.split(";", 2)[0].strip();
+         if ("text/html".equalsIgnoreCase(mediaType) || "application/xhtml+xml".equalsIgnoreCase(mediaType)) {
+            return HTML_BODY_OMITTED;
+         }
+      }
+      return SensitiveDataMasker.mask(body.asPrettyString());
    }
 
    /**

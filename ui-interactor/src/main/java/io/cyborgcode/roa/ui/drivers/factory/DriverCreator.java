@@ -57,7 +57,9 @@ public class DriverCreator<T extends AbstractDriverOptions<?>> {
          driver = provider.createDriver(options);
       }
 
-      driver.manage().window().maximize();
+      if (!config.isHeadless()) {
+         driver.manage().window().maximize();
+      }
 
       return Optional.ofNullable(config.getEventFiringDecorator())
             .map(decorator -> decorator.decorate(driver))

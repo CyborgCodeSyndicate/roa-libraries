@@ -3,6 +3,7 @@ package io.cyborgcode.roa.api.client;
 import io.cyborgcode.roa.api.config.ApiConfig;
 import io.cyborgcode.roa.api.config.ApiConfigHolder;
 import io.cyborgcode.roa.api.log.LogApi;
+import io.restassured.builder.ResponseBuilder;
 import io.restassured.http.Headers;
 import io.restassured.http.Method;
 import io.restassured.response.Response;
@@ -91,7 +92,7 @@ class RestClientImplTest {
          // Mock the appropriate method call based on the HTTP method
          Response mockResponse = mock(Response.class);
          when(mockResponse.getStatusCode()).thenReturn(200);
-         when(mockResponse.body()).thenReturn(null);
+         when(mockResponse.getBody()).thenReturn(null);
          when(mockResponse.getHeaders()).thenReturn(null);
 
          switch (method) {
@@ -138,7 +139,7 @@ class RestClientImplTest {
 
          Response mockResponse = mock(Response.class);
          when(mockResponse.getStatusCode()).thenReturn(200);
-         when(mockResponse.body()).thenReturn(null);
+         when(mockResponse.getBody()).thenReturn(null);
          when(mockResponse.getHeaders()).thenReturn(null);
          when(filterableRequestSpec.get()).thenReturn(mockResponse);
 
@@ -185,7 +186,7 @@ class RestClientImplTest {
          when(filterableRequestSpec.getHeaders()).thenReturn(mock(io.restassured.http.Headers.class));
          when(filterableRequestSpec.get()).thenReturn(responseMock);
          when(responseMock.getStatusCode()).thenReturn(200);
-         when(responseMock.body()).thenReturn(null);
+         when(responseMock.getBody()).thenReturn(null);
          when(responseMock.getHeaders()).thenReturn(null);
 
          // Act
@@ -299,11 +300,30 @@ class RestClientImplTest {
       }
 
       @Test
+      @DisplayName("Full response logging omits login HTML and retains the original response")
+      void shouldOmitLoginHtmlEvenWithFullBodyLogging() {
+         String html = "<input name=\"csrf\" value=\"private-csrf\">";
+         Response response = new ResponseBuilder().setStatusCode(200)
+               .setContentType("Text/HTML; charset=UTF-8").setBody(html).build();
+         ApiConfig config = mock(ApiConfig.class);
+         when(config.logFullBody()).thenReturn(true);
+
+         try (MockedStatic<ApiConfigHolder> apiCfg = mockStatic(ApiConfigHolder.class);
+              MockedStatic<LogApi> logApi = mockStatic(LogApi.class)) {
+            apiCfg.when(ApiConfigHolder::getApiConfig).thenReturn(config);
+            restClientImpl.printResponse("GET", BASE_URL, response, 10L);
+            logApi.verify(() -> LogApi.extended("Response body: {}.", "[HTML response body omitted]"));
+         }
+         assertEquals(html, response.asString());
+      }
+
+      @Test
       @DisplayName("printResponse should abbreviate body when shortenBody() is enabled")
       void shouldClampResponseBodyWhenShortenEnabled() {
          Response mockResp = mock(Response.class);
          when(mockResp.getStatusCode()).thenReturn(200);
-         when(mockResp.body()).thenReturn(mockResp);
+         when(mockResp.getBody()).thenReturn(mockResp);
+         when(mockResp.getContentType()).thenReturn("text/plain");
          when(mockResp.asPrettyString()).thenReturn("ABCDEFGHIJK");
          when(mockResp.getHeaders()).thenReturn(mock(Headers.class));
 
@@ -345,9 +365,9 @@ class RestClientImplTest {
 
          when(mockResponse.getStatusCode()).thenReturn(200);
          if (nullBody) {
-            when(mockResponse.body()).thenReturn(null);
+            when(mockResponse.getBody()).thenReturn(null);
          } else {
-            when(mockResponse.body()).thenReturn(mockResponse);
+            when(mockResponse.getBody()).thenReturn(mockResponse);
             when(mockResponse.asPrettyString()).thenReturn(fullBody);
          }
          when(mockResponse.getHeaders()).thenReturn(mockHeaders);
@@ -410,7 +430,7 @@ class RestClientImplTest {
          // Arrange
          Response mockResp = mock(Response.class);
          when(mockResp.getStatusCode()).thenReturn(200);
-         when(mockResp.body()).thenReturn(mockResp);
+         when(mockResp.getBody()).thenReturn(mockResp);
          when(mockResp.asPrettyString()).thenReturn("SHORT");    // length = 5
          when(mockResp.getHeaders()).thenReturn(mock(Headers.class));
 

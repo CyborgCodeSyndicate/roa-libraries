@@ -4,16 +4,14 @@ import io.cyborgcode.roa.db.connector.BaseDbConnectorService;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.extension.AfterAllCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
-import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Component;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 /**
- * JUnit 5 extension for managing database connections in tests.
+ * Manages database connections shared by test classes in a JUnit Jupiter run.
  *
- * <p>This extension ensures that all database connections are properly closed
- * after all tests have been executed. It integrates with Spring's application
- * context to retrieve and manage database connections.
+ * <p>The connector caches connections across Spring contexts. Closing them at
+ * class teardown would interrupt other classes still using the same connections.
  *
  * @author Cyborg Code Syndicate 💍👨💻
  */
@@ -21,18 +19,23 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 @Component
 public class DbTestExtension implements AfterAllCallback {
 
+   private static final ExtensionContext.Namespace NAMESPACE = ExtensionContext.Namespace.create(DbTestExtension.class);
+
    /**
-    * Closes all active database connections after all test executions.
-    *
-    * <p>This method retrieves the {@link BaseDbConnectorService} from the Spring
-    * application context and invokes its connection cleanup mechanism.
+    * Registers one cleanup action for the entire run. JUnit closes the action
+    * when the root extension store closes.
     *
     * @param context The JUnit extension context.
     */
    @Override
    public void afterAll(ExtensionContext context) {
-      ApplicationContext appCtx = SpringExtension.getApplicationContext(context);
-      BaseDbConnectorService baseDbConnectorService = appCtx.getBean(BaseDbConnectorService.class);
-      baseDbConnectorService.closeConnections();
+      context.getRoot().getStore(NAMESPACE)
+            .computeIfAbsent(DbTestExtension.class, key -> connectionCleanup(context), AutoCloseable.class);
+   }
+
+   private AutoCloseable connectionCleanup(ExtensionContext context) {
+      BaseDbConnectorService connector = SpringExtension.getApplicationContext(context)
+            .getBean(BaseDbConnectorService.class);
+      return connector::closeConnections;
    }
 }

@@ -79,7 +79,7 @@ public class ApiTestExtension implements BeforeTestExecutionCallback {
          quest.getStorage().sub(API).put(USERNAME, username);
          quest.getStorage().sub(API).put(PASSWORD, password);
 
-         LogApi.extended("Updated quest storage with credentials for username: {}", username);
+         LogApi.extended("Updated quest storage with authentication credentials.");
          RestServiceFluent restServiceFluent = quest.use(RestServiceFluent.class);
          SuperRestServiceFluent superRestServiceFluent =
                decoratorsFactory.decorate(restServiceFluent, SuperRestServiceFluent.class);

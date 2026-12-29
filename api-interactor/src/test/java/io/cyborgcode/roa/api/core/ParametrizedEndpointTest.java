@@ -410,13 +410,14 @@ class ParametrizedEndpointTest {
                   .withHeader("H", List.of("X"));
             ep.prepareRequestSpec("body");
 
+            String expectedHeaders = ep.headers().toString();
             // Assert: info was called exactly once, with the correct template
             logApi.verify(() ->
                   LogApi.info(
                         eq("Prepared RequestSpecification with pathParams: {}, queryParams: {}, headers: {}"),
-                        anyMap(),   // pathParams
-                        anyMap(),   // queryParams
-                        anyMap()    // headers
+                        eq("{p=123}"),
+                        eq("{q=v1}"),
+                        eq(expectedHeaders)
                   ), times(1)
             );
          }

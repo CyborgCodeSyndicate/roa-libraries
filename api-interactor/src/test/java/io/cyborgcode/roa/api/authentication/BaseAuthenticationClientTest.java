@@ -2,6 +2,7 @@ package io.cyborgcode.roa.api.authentication;
 
 import io.cyborgcode.roa.api.authentication.mock.AnotherAuthClient;
 import io.cyborgcode.roa.api.authentication.mock.TestAuthenticationClient;
+import io.cyborgcode.roa.api.log.LogApi;
 import io.cyborgcode.roa.api.service.RestService;
 import io.restassured.http.Header;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,6 +10,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -22,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -164,6 +168,22 @@ class BaseAuthenticationClientTest {
 
       }
 
+   }
+
+   @ParameterizedTest
+   @ValueSource(booleans = {false, true})
+   void logsAuthenticationWithoutCredentials(boolean cache) {
+      doReturn(mockHeader).when(spyClient).authenticateImpl(mockRestService, USERNAME, PASSWORD);
+
+      try (var logger = mockStatic(LogApi.class)) {
+         AuthenticationKey key = spyClient.authenticate(mockRestService, USERNAME, PASSWORD, cache);
+
+         logger.verify(() -> LogApi.info("API authentication succeeded."));
+         logger.verifyNoMoreInteractions();
+         assertEquals(USERNAME, key.getUsername());
+         assertEquals(PASSWORD, key.getPassword());
+         assertEquals(mockHeader, spyClient.getAuthentication(key));
+      }
    }
 
    @Nested

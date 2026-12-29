@@ -2,6 +2,7 @@ package io.cyborgcode.roa.api.extensions;
 
 import io.cyborgcode.roa.api.annotations.AuthenticateViaApi;
 import io.cyborgcode.roa.api.authentication.Credentials;
+import io.cyborgcode.roa.api.log.LogApi;
 import io.cyborgcode.roa.api.mock.TestAuthClient;
 import io.cyborgcode.roa.api.mock.TestCreds;
 import io.cyborgcode.roa.api.service.RestService;
@@ -217,8 +218,12 @@ class ApiTestExtensionTest {
          setPrivateField(fluentMock, "restService", restServiceMock);
          setPrivateField(superFluentMock, "original", fluentMock);
 
-         // Act
-         consumer.accept(quest);
+         try (var logger = mockStatic(LogApi.class)) {
+            consumer.accept(quest);
+
+            logger.verify(() -> LogApi.extended("Updated quest storage with authentication credentials."));
+            logger.verifyNoMoreInteractions();
+         }
 
          // Assert
          verify(subStorage).put(USERNAME, username);

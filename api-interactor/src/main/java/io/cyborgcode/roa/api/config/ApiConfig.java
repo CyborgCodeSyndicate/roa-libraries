@@ -25,6 +25,17 @@ import org.aeonbits.owner.Config;
 public interface ApiConfig extends PropertyConfig {
 
    /**
+    * Additional literal name fragments to redact in API diagnostics, ignoring case.
+    * Built-in credential names remain sensitive.
+    *
+    * @return comma-separated additional sensitive names
+    */
+   @DefaultValue("")
+   @Key("reporting.sensitive.keys")
+   @Separator(",")
+   String[] sensitiveDataKeys();
+
+   /**
     * Retrieves the base package of the project for class scanning.
     *
     * @return The base package name defined in the configuration.

@@ -4,6 +4,7 @@ import io.cyborgcode.roa.ui.components.base.ComponentType;
 import io.cyborgcode.roa.ui.components.factory.ComponentFactory;
 import io.cyborgcode.roa.ui.components.input.mock.MockInputComponentType;
 import io.cyborgcode.roa.ui.components.table.filters.FilterStrategy;
+import io.cyborgcode.roa.ui.log.LogUi;
 import io.cyborgcode.roa.ui.selenium.smart.SmartWebDriver;
 import io.cyborgcode.roa.ui.selenium.smart.SmartWebElement;
 import io.cyborgcode.roa.ui.testutil.BaseUnitUITest;
@@ -17,6 +18,9 @@ import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
 import org.openqa.selenium.By;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -76,6 +80,34 @@ class InputServiceImplTest extends BaseUnitUITest {
    @Nested
    @DisplayName("Insert Method Tests")
    class InsertMethodTests {
+
+      @Test
+      void sensitiveOverloadsInsertActualValuesButOnlyLogRedactedValues() {
+         String secret = "private-input";
+         SensitiveData data = SensitiveData.of(secret);
+         List<String> logs = new ArrayList<>();
+         try (MockedStatic<LogUi> logging = Mockito.mockStatic(LogUi.class)) {
+            logging.when(() -> LogUi.step(anyString(), any(Object[].class))).thenAnswer(invocation -> {
+               logs.add(Arrays.deepToString(invocation.getRawArguments()));
+               return null;
+            });
+            service.insert(mockInputComponentType, locator, "ordinary-input");
+            service.insertSensitive(mockInputComponentType, container, data);
+            service.insertSensitive(mockInputComponentType, container, SAMPLE_LABEL, data);
+            service.insertSensitive(mockInputComponentType, SAMPLE_LABEL, data);
+            service.insertSensitive(mockInputComponentType, locator, data);
+            service.insertion(mockInputComponentType, locator, data);
+         }
+         assertThat(logs).hasSize(7);
+         assertThat(logs.get(0)).contains("ordinary-input");
+         assertThat(logs.subList(1, logs.size())).noneMatch(line -> line.contains(secret));
+         assertThat(logs.stream().filter(line -> line.contains("[REDACTED]")).count()).isEqualTo(5);
+         verify(inputMock).insert(container, secret);
+         verify(inputMock).insert(container, SAMPLE_LABEL, secret);
+         verify(inputMock).insert(SAMPLE_LABEL, secret);
+         verify(inputMock, times(2)).insert(locator, secret);
+         assertThat(SensitiveData.forReport(secret)).isEqualTo(secret);
+      }
 
       @Test
       @DisplayName("insert with container delegates correctly")
