@@ -19,7 +19,6 @@ import io.cyborgcode.utilities.reflections.ReflectionUtil;
 import io.qameta.allure.Allure;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -213,7 +212,7 @@ public abstract class UiTestExtensionCore<L, D, E extends BaseUiElement> impleme
                try {
                   ApplicationContext appCtx = SpringExtension.getApplicationContext(context);
                   DecoratorsFactory decoratorsFactory = appCtx.getBean(DecoratorsFactory.class);
-                  LoginCredentials credentials = login.credentials().getDeclaredConstructor().newInstance();
+                  LoginCredentials credentials = resolveLoginCredentials(context, login);
                   @SuppressWarnings("unchecked")
                   Class<? extends BaseLoginClientCore<?, L, D, E>> loginType =
                         (Class<? extends BaseLoginClientCore<?, L, D, E>>) (Class<?>) login.type();
@@ -221,11 +220,17 @@ public abstract class UiTestExtensionCore<L, D, E extends BaseUiElement> impleme
                         quest -> postQuestCreationLogin(quest, decoratorsFactory, credentials.username(),
                               credentials.password(), loginType, login.cacheCredentials());
                   addQuestConsumer(context, questConsumer);
-               } catch (InstantiationException | IllegalAccessException | InvocationTargetException
-                        | NoSuchMethodException e) {
+               } catch (ReflectiveOperationException e) {
                   throw new AuthenticationUiException("Failed to instantiate login credentials", e);
                }
             });
+   }
+
+
+   /** Allows an adapter to reuse credentials already resolved during earlier test setup. */
+   protected LoginCredentials resolveLoginCredentials(ExtensionContext context, AuthenticateViaUi login)
+         throws ReflectiveOperationException {
+      return login.credentials().getDeclaredConstructor().newInstance();
    }
 
 

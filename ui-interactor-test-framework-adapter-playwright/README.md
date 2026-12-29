@@ -363,3 +363,209 @@ If you enable recording only through `setRecordVideoDir(...)` in
 `playwrightContextOptionsCustomizer`, your project manages the recorded files.
 Keep `record.video=true` when using the bean to customize recordings you want
 ROA to attach and clean up.
+
+## Authentication settings
+
+The existing test annotation remains:
+
+```java
+@AuthenticateViaUi(
+      credentials = AdminCredentials.class,
+      type = ApplicationLoginClient.class,
+      cacheCredentials = true)
+```
+
+Add these to the existing Playwright properties file (selected through
+`playwright.config.file`) or supply them as JVM system properties:
+
+```properties
+# Optional native snapshot mode; false preserves the existing cookie/local-storage path.
+authentication.storage.state.enabled=true
+
+# Optional: include login information stored in IndexedDB. Default false.
+authentication.storage.state.indexeddb=true
+
+# Optional extra environment/tenant/profile identity. Default empty.
+authentication.storage.state.scope=qa-admin-tests
+
+# Optional: use only these stable headers to distinguish login identities.
+# Default * includes all headers, preserving existing behavior.
+authentication.storage.state.identity.headers=X-Tenant
+
+# Optional cross-run persistence. Empty (default) means memory-only caching.
+# target/ is already ignored by this repository.
+authentication.storage.state.directory=target/roa-auth
+
+# Optional one-time recovery during setup. Both settings are needed for the default detector.
+authentication.storage.state.relogin.enabled=true
+authentication.storage.state.rejected.selector=form#login
+```
+
+OWNER resolves the existing sources in their existing order: JVM system
+properties, the configured properties file, then declared defaults. Configure
+these values before configuration holders are initialized; changing JVM globals
+per test is not an isolation mechanism.
+
+Native state mode and login reuse are separate choices. `cacheCredentials = false`
+always runs the application's sign-in flow for that test. After a successful
+sign-in, ROA saves the resulting login in the shared in-memory cache, replacing
+any entry for the same login identity. A later test with `cacheCredentials = true`
+in the same Java process can reuse that login.
+
+When file persistence is configured, `cacheCredentials = false` skips reading
+and writing the authentication state file. A later Java process can still load
+the previously saved snapshot from that file.
+
+Native snapshots include context cookies and local storage from captured origins.
+IndexedDB is included only when enabled. Session storage is outside this snapshot
+workflow.
+
+## Setup flow and precedence
+
+For a normal `@UI` test using `@AuthenticateViaUi(cacheCredentials=true)`:
+
+1. The Playwright extension reads the requested login before user `@BeforeEach`
+   methods and Quest parameter resolution can create a session. In native cached
+   mode it resolves the credentials provider and each credential value once per
+   test, retaining those values for the later login callback. Account-pool or
+   changing-value providers therefore use the same identity throughout setup.
+2. The context customizer runs. ROA uses the **final** base URL and selected headers,
+   the configured extra scope, the user/password, login implementation and
+   IndexedDB choice to select the cached state.
+3. ROA checks its existing memory cache, then the optional state directory.
+4. If state exists, ROA puts it in `Browser.NewContextOptions` **before the first
+   page is created**. No login browser is shared between tests.
+5. The existing post-Quest login step navigates to the saved destination and
+   verifies the application's successful-login selector. It does not apply the
+   same snapshot a second time.
+6. If no state exists, the existing `loginImpl()` runs and successful state is
+   captured in the same cache entry, with an optional file save.
+
+Header selection uses semicolon-separated names, matched case-insensitively.
+For example, `X-Tenant;X-Account` keeps those identities separate while allowing
+`X-Request-ID` to change without causing another login. Include every header
+that affects authentication or tenant selection. The default `*` includes all
+headers; an empty value excludes headers from the cache identity. Selection
+only affects the cache key: all configured headers still reach the browser.
+The base URL, credentials, login implementation and explicit scope continue to
+distinguish cached logins.
+
+Passwordless login clients may return `null` from `LoginCredentials.password()`.
+ROA can cache and persist their state without inventing a password. The application's
+existing `loginImpl()` must perform the passwordless login; ROA does not supply an
+SSO, passkey or one-time-code implementation. A missing password and an empty
+password remain distinct cache identities.
+
+An explicitly configured `setStorageState()` or `setStorageStatePath()` is still
+supported for manually supplied Playwright state. Combining that explicit state
+with automatic native annotation caching is rejected as an ambiguous setup.
+Choose one owner for the authentication state.
+
+Direct calls to `BaseLoginClient.login()` after a page exists still work. They
+restore on the existing page/context during setup; they cannot retroactively
+load state before that page's creation. Automatic sessions retain the resolved
+context identity. For manually constructed sessions, use a distinct configured
+scope for environments/tenants and set the shared base URL appropriately.
+
+To look up the in-memory login after setup, pass the browser context from the
+test that signed in. ROA derives the same key it used for the login in either
+native or legacy mode. The existing `getAuthentication(LoginKey)` also accepts
+an exact key, including its scope when native state is enabled.
+
+```java
+var context = quest.use(UiServiceFluent.class).getUiSession().getBrowserContext();
+var cached = loginClient.getAuthentication(context, username, password);
+```
+
+Create test sessions through the normal per-test Quest/setup path. Sessions
+created eagerly during class construction, field injection or `beforeAll` exist
+before the method's authentication request can be prepared; the later login step
+can restore them, but cannot make that restoration occur before their creation.
+
+State metadata is scoped to the test thread and removed in `afterEach`, including
+setup failures. Resolved credentials are held in the individual JUnit test's
+store and removed in `afterEach`. Weak context associations support standalone Spring sessions
+without retaining closed browser resources.
+
+Sessions created through the Spring session factory while a test is active are
+tracked as complete `UiSession` owners, including when native state is disabled.
+Normal reporting/cleanup remains in `afterTestExecution`; `afterEach` also closes
+test-owned sessions if failed `@BeforeEach` setup skipped that callback. Closing
+an already closed session is safe. Cleanup attempts every session and always
+removes metadata/credentials, including after a close failure. Deliberately kept
+sessions retain their existing ownership, and standalone sessions created outside
+the test lifecycle remain caller-owned.
+
+## Rejected state and errors
+
+Recovery is disabled by default. When enabled, ROA allows **one fresh login** only
+after the successful-login wait times out **and** the configured rejection marker
+is visible. Applications may override the Playwright login client's protected
+`isAuthenticationRejected(...)` hook for another positive rejection signal.
+
+ROA removes the rejected entry from memory. It deletes the saved file only if
+it still matches the rejected revision. If another process has saved a newer
+revision, ROA tries it once, even when its browser state is identical, and
+continues setup if login verification succeeds.
+If no replacement is available or the app also rejects the replacement, ROA
+clears native context storage, runs `loginImpl()` once, verifies it, and saves the
+new state. It keeps the original page, context and service bindings. A failed
+fresh login stops setup. The test body and its actions are never retried.
+
+Network/navigation errors, browser closure, corrupted files and an absent success
+marker without positive rejection do not trigger a fresh login. This does not
+predict a server's exact session expiry time or recover a session mid-test.
+
+## State files and parallel execution
+
+ROA-managed files include a version, a unique revision for each write, an identity
+fingerprint, the post-login URL and the native snapshot. ROA can still read files
+without a revision and compares their contents when both copies lack a revision.
+These files are not raw Playwright state files to pass directly to
+`setStorageStatePath()`. The filename is a SHA-256 digest; raw credentials and
+headers are not placed in filenames or file metadata.
+
+Upgrade all workers sharing an authentication-state directory to a ROA version
+that checks revisions. Older workers can delete a snapshot that an upgraded
+worker just saved. During a mixed-version rollout, configure separate
+`authentication.storage.state.directory` values for the old and new workers.
+For example, keep older workers on `target/roa-auth` and use `target/roa-auth-v2`
+for upgraded workers.
+
+State files contain authentication material. Keep the chosen directory out of
+source control and reports. Missing files cause a fresh login; malformed,
+incompatible or unreadable files fail setup with a clear error.
+
+Native-state loading, login, restoration and refresh coordinate by login identity
+within the existing memory cache. Different identities can proceed independently;
+concurrent requests for the same identity still coordinate one initial login.
+The core's legacy default synchronization is preserved. Identity lock entries
+are removed when no operations hold or await them. File reads/writes
+use per-directory coordination within the JVM, a directory lock across processes
+and atomic file replacement. Waiting for a directory's file lock does not hold a
+global file-operation monitor, so unrelated directories can be accessed independently.
+Canonical directory paths coordinate aliases of the same folder; local lock
+entries are removed when no operations hold or await them. Distinct identities
+use separate files. This coordinates file integrity, not the
+application's policy for simultaneous logins: applications that invalidate
+other sessions on login should use separate accounts/scopes/directories for
+independent workers.
+
+The installed Playwright Java API accepts a `Path` when restoring state on an
+existing context. ROA uses a temporary file for that operation and deletes it on
+success or failure, preserving the original exception if cleanup also fails.
+
+## Verification
+
+Run unit tests plus the explicit local browser checks:
+
+```powershell
+mvn -o -pl ui-interactor-test-framework-adapter-playwright,ui-interactor-test-framework-adapter -am '-Dtest=*Test,*IT' '-Dsurefire.failIfNoSpecifiedTests=false' '-Dplaywright.test.channel=chrome' test
+```
+
+The authentication checks cover legacy behavior, multi-origin/IndexedDB snapshots,
+first-page loading, environment/header/user separation, context isolation,
+positive rejection and bounded recovery, failure paths, parallel file writers,
+state reuse/refresh in separate Java processes, failed-setup session cleanup,
+same-identity login coordination and independent native-state lookups while
+another directory is locked by a separate process.

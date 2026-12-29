@@ -199,4 +199,54 @@ public interface UiConfig extends PropertyConfig {
    @Key("navigation.timeout")
    double navigationTimeout();
 
+   /**
+    * Uses Playwright's native authentication snapshot in the existing login
+    * cache, including cookies and local storage across origins. Disabled by
+    * default. {@code cacheCredentials} still controls whether a login is reused.
+    * Annotated tests prepare cached state before the first page. Direct calls
+    * to a login client restore state on their existing page during login setup.
+    */
+   @DefaultValue("false")
+   @Key("authentication.storage.state.enabled")
+   boolean useStorageState();
+
+   /**
+    * Includes IndexedDB in native authentication snapshots. Only used when
+    * {@link #useStorageState()} is enabled. Session storage is not captured.
+    */
+   @DefaultValue("false")
+   @Key("authentication.storage.state.indexeddb")
+   boolean includeIndexedDbInStorageState();
+
+   /** Optional application/environment/tenant namespace in addition to base URL and headers. */
+   @DefaultValue("")
+   @Key("authentication.storage.state.scope")
+   String authenticationStateScope();
+
+   /**
+    * Context header names that distinguish authentication identities, separated
+    * by semicolons and matched case-insensitively. The default wildcard preserves
+    * existing all-header isolation. Select stable headers such as X-Tenant to
+    * exclude changing trace IDs; an empty value excludes headers from identity.
+    */
+   @DefaultValue("*")
+   @Key("authentication.storage.state.identity.headers")
+   @Separator(";")
+   String[] authenticationStateIdentityHeaders();
+
+   /** Directory for optional cross-run state files. Blank keeps the cache in memory only. */
+   @DefaultValue("")
+   @Key("authentication.storage.state.directory")
+   String authenticationStateDirectory();
+
+   /** Enables one fresh login during setup after positively identified rejection of cached state. */
+   @DefaultValue("false")
+   @Key("authentication.storage.state.relogin.enabled")
+   boolean reloginOnRejectedState();
+
+   /** Visible login form/marker that positively identifies rejected authentication. Blank disables detection. */
+   @DefaultValue("")
+   @Key("authentication.storage.state.rejected.selector")
+   String authenticationRejectedSelector();
+
 }

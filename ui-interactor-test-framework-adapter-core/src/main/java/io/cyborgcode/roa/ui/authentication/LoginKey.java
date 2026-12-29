@@ -17,6 +17,11 @@ import lombok.Data;
 @Data
 public class LoginKey {
 
+   /** Retains the existing unscoped cache key for legacy clients. */
+   public LoginKey(String username, String password, Class<? extends BaseLoginClientCore<?, ?, ?, ?>> type) {
+      this(username, password, type, null);
+   }
+
    /**
     * The username associated with the login session.
     */
@@ -31,5 +36,8 @@ public class LoginKey {
     * The type of {@link BaseLoginClientCore} used for this login session.
     */
    private Class<? extends BaseLoginClientCore<?, ?, ?, ?>> type;
+
+   /** Optional adapter-specific application/environment identity. */
+   private String scope;
 
 }

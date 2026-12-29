@@ -1,12 +1,14 @@
 package io.cyborgcode.roa.ui.playwright.config;
 
 import com.microsoft.playwright.Browser;
+import io.cyborgcode.roa.ui.playwright.authentication.AuthenticationStateSetup;
 import io.cyborgcode.roa.ui.playwright.session.UiSession;
 import io.cyborgcode.roa.ui.playwright.session.config.SessionConfig;
 import io.cyborgcode.roa.ui.playwright.session.factory.UiSessionFactory;
 import io.cyborgcode.roa.ui.playwright.validator.UiTableValidatorImpl;
 import io.cyborgcode.roa.ui.validator.UiTableValidator;
 import java.util.function.Consumer;
+import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
@@ -62,7 +64,8 @@ public class UiInteractionAutoConfiguration {
    @Lazy
    @Scope("prototype")
    public UiSession uiSession() {
-      return UiSessionFactory.createSession(
+      AtomicReference<AuthenticationStateSetup.Prepared> prepared = new AtomicReference<>();
+      UiSession session = UiSessionFactory.createSession(
             getUiConfig().browserType(),
             SessionConfig.builder()
                   .baseUrl(getUiConfig().baseUrl())
@@ -70,6 +73,7 @@ public class UiInteractionAutoConfiguration {
                      if (contextOptionsCustomizer != null) {
                         contextOptionsCustomizer.accept(options);
                      }
+                     prepared.set(AuthenticationStateSetup.apply(options));
                   })
                   .headless(getUiConfig().headless())
                   .remote(getUiConfig().remoteBrowserUrl() != null && !getUiConfig().remoteBrowserUrl().isEmpty())
@@ -87,6 +91,8 @@ public class UiInteractionAutoConfiguration {
                   .navigationTimeout(getPlaywrightConfig().navigationTimeout())
                   .build()
       );
+      AuthenticationStateSetup.bind(session, prepared.get());
+      return session;
    }
 
    /**

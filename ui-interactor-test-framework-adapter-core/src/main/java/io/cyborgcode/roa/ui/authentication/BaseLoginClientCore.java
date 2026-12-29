@@ -7,11 +7,14 @@ import io.cyborgcode.roa.ui.service.fluent.SuperUiServiceFluentCore;
 import io.cyborgcode.roa.ui.service.fluent.UiServiceFluentCore;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 import lombok.Getter;
 
 /**
@@ -40,14 +43,7 @@ public abstract class BaseLoginClientCore<C, L, D, E extends BaseUiElement> impl
     * A thread-safe map to store user sessions based on login credentials.
     */
    private static final Map<LoginKey, SessionInfo<?>> userLoginMap = new ConcurrentHashMap<>();
-
-   /**
-    * Stores the URL obtained after a successful login for each session.
-    *
-    * <p>This allows the system to directly navigate to the appropriate URL when session caching is used.
-    * The map key is a {@link LoginKey} containing the username, password, and login type information.
-    */
-   private static final Map<LoginKey, String> urlAfterLoggingMap = new ConcurrentHashMap<>();
+   private static final Map<LoginKey, AuthenticationLock> authenticationLocks = new HashMap<>();
 
    /**
     * Cleanup actions to execute when the launcher session closes.
@@ -80,23 +76,34 @@ public abstract class BaseLoginClientCore<C, L, D, E extends BaseUiElement> impl
     * @param cache     Whether to cache the session for future reuse.
     */
    @Override
-   @SuppressWarnings("unchecked")
-   @SuppressFBWarnings("JLM_JSR166_UTILCONCURRENT_MONITORENTER")
    public void login(final SuperUiServiceFluentCore<L, D, E, ?> uiService, final String username,
                      final String password, final boolean cache) {
-      LoginKey loginKey = new LoginKey(username, password,
-            (Class<? extends BaseLoginClientCore<C, L, D, E>>) this.getClass());
+      LoginKey loginKey = createLoginKey(uiService, username, password);
 
       if (!cache) {
-         performLoginAndCache(uiService, loginKey, username, password);
+         performLoginAndCache(uiService, loginKey, username, password, false);
       } else {
-         synchronized (userLoginMap) {
-            if (userLoginMap.get(loginKey) == null) {
-               performLoginAndCache(uiService, loginKey, username, password);
-            } else {
-               restoreSession(uiService, userLoginMap.get(loginKey), urlAfterLoggingMap.get(loginKey));
+         withAuthenticationLock(loginKey, () -> {
+            SessionInfo<C> session = loadCachedSession(loginKey);
+            if (session == null) {
+               beforeFreshLoginOnCacheMiss(uiService);
+               performLoginAndCache(uiService, loginKey, username, password, true);
+            } else if (!restoreSession(uiService, session)) {
+               userLoginMap.remove(loginKey);
+               SessionInfo<C> replacement = invalidateStoredAuthentication(loginKey, session);
+               if (replacement != null) {
+                  if (restoreSession(uiService, replacement)) {
+                     userLoginMap.put(loginKey, replacement);
+                     return null;
+                  }
+                  // Check the rejected replacement too, then proceed with the single fresh login.
+                  invalidateStoredAuthentication(loginKey, replacement);
+               }
+               resetRejectedAuthentication(uiService);
+               performLoginAndCache(uiService, loginKey, username, password, true);
             }
-         }
+            return null;
+         });
       }
    }
 
@@ -112,6 +119,90 @@ public abstract class BaseLoginClientCore<C, L, D, E extends BaseUiElement> impl
       return Optional.ofNullable((SessionInfo<C>) userLoginMap.get(loginKey));
    }
 
+   /** Looks up this same cache, optionally loading an adapter's persistent entry. */
+   protected final SessionInfo<C> cachedOrLoad(LoginKey key) {
+      return withAuthenticationLock(key, () -> loadCachedSession(key));
+   }
+
+   @SuppressWarnings("unchecked")
+   private SessionInfo<C> loadCachedSession(LoginKey key) {
+      SessionInfo<C> session = (SessionInfo<C>) userLoginMap.get(key);
+      if (session == null) {
+         session = loadSessionInfo(key);
+         if (session != null) {
+            userLoginMap.put(key, session);
+         }
+      }
+      return session;
+   }
+
+   /** Opt-in coordination for adapters whose independent identities can load/login concurrently. */
+   protected boolean usePerIdentityAuthenticationLock() { return false; }
+
+   @SuppressFBWarnings("JLM_JSR166_UTILCONCURRENT_MONITORENTER")
+   private <R> R withAuthenticationLock(LoginKey key, Supplier<R> action) {
+      if (!usePerIdentityAuthenticationLock()) {
+         synchronized (userLoginMap) {
+            return action.get();
+         }
+      }
+      AuthenticationLock local;
+      synchronized (authenticationLocks) {
+         local = authenticationLocks.computeIfAbsent(key, ignored -> new AuthenticationLock());
+         local.users++;
+      }
+      local.lock.lock();
+      try {
+         return action.get();
+      } finally {
+         local.lock.unlock();
+         synchronized (authenticationLocks) {
+            if (--local.users == 0) {
+               authenticationLocks.remove(key, local);
+            }
+         }
+      }
+   }
+
+   /** Entries live only while operations hold or await the same identity's lock. */
+   private static final class AuthenticationLock {
+      private final ReentrantLock lock = new ReentrantLock();
+      private int users;
+   }
+
+   /** Default key retains the original credential/client identity. */
+   @SuppressWarnings("unchecked")
+   protected LoginKey createLoginKey(SuperUiServiceFluentCore<L, D, E, ?> uiService,
+                                    String username, String password) {
+      return new LoginKey(username, password,
+            (Class<? extends BaseLoginClientCore<?, ?, ?, ?>>) getClass());
+   }
+
+   /** Optional persistence hooks; legacy clients do not read or write files. */
+   protected SessionInfo<C> loadSessionInfo(LoginKey key) { return null; }
+
+   /** Lets adapters attach persistence metadata to the session that will be cached. */
+   protected SessionInfo<C> prepareSessionInfoForPersistence(SessionInfo<C> session) { return session; }
+
+   protected void saveSessionInfo(LoginKey key, SessionInfo<C> session) { }
+
+   protected void invalidateStoredAuthentication(LoginKey key) { }
+
+   /** Invalidates the rejected snapshot or returns a replacement published since it was loaded. */
+   protected SessionInfo<C> invalidateStoredAuthentication(LoginKey key, SessionInfo<C> rejected) {
+      invalidateStoredAuthentication(key);
+      return null;
+   }
+
+   /** Lets an adapter clear state applied before the cached login was attempted. */
+   protected void beforeFreshLoginOnCacheMiss(SuperUiServiceFluentCore<L, D, E, ?> uiService) { }
+
+   /** Only a positively identified authentication rejection can request one fresh login. */
+   protected boolean shouldRefreshAuthentication(SuperUiServiceFluentCore<L, D, E, ?> uiService,
+                                                 Exception verificationFailure) { return false; }
+
+   protected void resetRejectedAuthentication(SuperUiServiceFluentCore<L, D, E, ?> uiService) { }
+
 
    /**
     * Performs login and caches session cookies and local storage data.
@@ -122,7 +213,7 @@ public abstract class BaseLoginClientCore<C, L, D, E extends BaseUiElement> impl
     * @param password  The password of the user.
     */
    private void performLoginAndCache(SuperUiServiceFluentCore<L, D, E, ?> uiService, LoginKey loginKey,
-                                     String username, String password) {
+                                     String username, String password, boolean persist) {
       loginImpl(uiService, username, password);
       markDriverAsKept(uiService);
 
@@ -132,10 +223,15 @@ public abstract class BaseLoginClientCore<C, L, D, E extends BaseUiElement> impl
          throw new AuthenticationUiException("Logging in was not successful", e);
       }
 
-      urlAfterLoggingMap.put(loginKey, getCurrentUrl(uiService));
-      C cookies = captureCookies(uiService);
-      String localStorage = captureLocalStorage(uiService);
-      userLoginMap.put(loginKey, new SessionInfo<>(cookies, localStorage));
+      String url = getCurrentUrl(uiService);
+      SessionInfo<C> captured = captureSessionInfo(uiService);
+      SessionInfo<C> session = new SessionInfo<>(captured.getCookies(), captured.getLocalStorage(),
+            captured.getStorageState(), url);
+      if (persist) {
+         session = prepareSessionInfoForPersistence(session);
+         saveSessionInfo(loginKey, session);
+      }
+      userLoginMap.put(loginKey, session);
    }
 
 
@@ -144,17 +240,10 @@ public abstract class BaseLoginClientCore<C, L, D, E extends BaseUiElement> impl
     *
     * @param uiService       The UI service used for browser interactions.
     * @param sessionInfo     The stored session information.
-    * @param urlAfterLogging The URL to navigate to before restoring session data.
     */
-   @SuppressWarnings("unchecked")
-   private void restoreSession(SuperUiServiceFluentCore<L, D, E, ?> uiService, SessionInfo<?> sessionInfo,
-                               String urlAfterLogging) {
+   private boolean restoreSession(SuperUiServiceFluentCore<L, D, E, ?> uiService, SessionInfo<C> sessionInfo) {
       try {
-         navigateTo(uiService, urlAfterLogging);
-         clearCookies(uiService);
-         restoreCookies(uiService, (C) sessionInfo.getCookies());
-         restoreLocalStorage(uiService, sessionInfo.getLocalStorage());
-         navigateTo(uiService, urlAfterLogging);
+         restoreSessionInfo(uiService, sessionInfo, sessionInfo.getUrlAfterLogin());
       } catch (Exception e) {
          throw new AuthenticationUiException("Restoring session was not successful", e);
       }
@@ -162,12 +251,37 @@ public abstract class BaseLoginClientCore<C, L, D, E extends BaseUiElement> impl
       try {
          waitForSuccessfulLogin(uiService);
       } catch (Exception e) {
+         if (shouldRefreshAuthentication(uiService, e)) {
+            return false;
+         }
          throw new AuthenticationUiException("Logging in was not successful", e);
       }
+      return true;
    }
 
 
    // ── Template methods (framework-specific) ────────────────────────────
+
+   /**
+    * Captures authentication data after successful login. The default preserves
+    * existing cookie/local-storage behavior; adapters may add a native snapshot.
+    */
+   protected SessionInfo<C> captureSessionInfo(SuperUiServiceFluentCore<L, D, E, ?> uiService) {
+      return new SessionInfo<>(captureCookies(uiService), captureLocalStorage(uiService));
+   }
+
+   /**
+    * Restores cached data before the existing successful-login verification.
+    * This default preserves the original navigation and restoration sequence.
+    */
+   protected void restoreSessionInfo(SuperUiServiceFluentCore<L, D, E, ?> uiService,
+                                     SessionInfo<C> sessionInfo, String urlAfterLogging) {
+      navigateTo(uiService, urlAfterLogging);
+      clearCookies(uiService);
+      restoreCookies(uiService, sessionInfo.getCookies());
+      restoreLocalStorage(uiService, sessionInfo.getLocalStorage());
+      navigateTo(uiService, urlAfterLogging);
+   }
 
    /**
     * Performs the actual login operation.

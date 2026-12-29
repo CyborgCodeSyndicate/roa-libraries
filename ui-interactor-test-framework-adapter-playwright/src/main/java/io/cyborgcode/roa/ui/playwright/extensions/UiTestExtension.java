@@ -13,11 +13,15 @@ import io.cyborgcode.roa.framework.log.LogQuest;
 import io.cyborgcode.roa.framework.quest.Quest;
 import io.cyborgcode.roa.framework.quest.SuperQuest;
 import io.cyborgcode.roa.framework.storage.StoreKeys;
+import io.cyborgcode.roa.ui.annotations.AuthenticateViaUi;
 import io.cyborgcode.roa.ui.authentication.BaseLoginClientCore;
+import io.cyborgcode.roa.ui.authentication.LoginCredentials;
 import io.cyborgcode.roa.ui.components.interceptor.ApiResponse;
 import io.cyborgcode.roa.ui.exceptions.AuthenticationUiException;
 import io.cyborgcode.roa.ui.extensions.UiTestExtensionCore;
 import io.cyborgcode.roa.ui.log.LogUi;
+import io.cyborgcode.roa.ui.playwright.authentication.AuthenticationStateSetup;
+import io.cyborgcode.roa.ui.playwright.authentication.BaseLoginClient;
 import io.cyborgcode.roa.ui.playwright.base.PwBy;
 import io.cyborgcode.roa.ui.playwright.base.PwElement;
 import io.cyborgcode.roa.ui.playwright.config.UiConfig;
@@ -37,6 +41,8 @@ import java.nio.file.Path;
 import java.security.CodeSource;
 import java.util.Arrays;
 import java.util.List;
+import org.junit.jupiter.api.extension.AfterEachCallback;
+import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -59,7 +65,91 @@ import static io.cyborgcode.roa.ui.storage.StorageKeysUi.USERNAME;
  *
  * @author Cyborg Code Syndicate 💍👨💻
  */
-public class UiTestExtension extends UiTestExtensionCore<PwBy, Page, PwElement> {
+public class UiTestExtension extends UiTestExtensionCore<PwBy, Page, PwElement>
+      implements BeforeEachCallback, AfterEachCallback {
+
+   private static final ExtensionContext.Namespace AUTHENTICATION_NAMESPACE =
+         ExtensionContext.Namespace.create(UiTestExtension.class, "authentication");
+   private static final String RESOLVED_CREDENTIALS = "resolvedCredentials";
+
+   /** Prepare method identity before @BeforeEach methods or Quest parameter resolution can create a session. */
+   @Override
+   public void beforeEach(ExtensionContext context) {
+      AuthenticationStateSetup.begin();
+      context.getStore(AUTHENTICATION_NAMESPACE).remove(RESOLVED_CREDENTIALS);
+      if (!getPlaywrightConfig().useStorageState()) {
+         return;
+      }
+      context.getTestMethod().ifPresent(method -> {
+         AuthenticateViaUi login = method.getAnnotation(AuthenticateViaUi.class);
+         if (login == null || !login.cacheCredentials()) {
+            return;
+         }
+         if (!BaseLoginClient.class.isAssignableFrom(login.type())) {
+            throw new AuthenticationUiException("Native state caching requires a Playwright BaseLoginClient", null);
+         }
+         try {
+            LoginCredentials credentials = resolveLoginCredentials(context, login);
+            BaseLoginClient client = (BaseLoginClient) login.type().getDeclaredConstructor().newInstance();
+            AuthenticationStateSetup.prepare(client, credentials.username(), credentials.password());
+         } catch (ReflectiveOperationException e) {
+            throw new AuthenticationUiException("Could not prepare authentication before context creation", e);
+         }
+      });
+   }
+
+   /** Native setup and the later login callback must use the same account and credential values. */
+   @Override
+   protected LoginCredentials resolveLoginCredentials(ExtensionContext context, AuthenticateViaUi login)
+         throws ReflectiveOperationException {
+      if (!getPlaywrightConfig().useStorageState() || !login.cacheCredentials()) {
+         return super.resolveLoginCredentials(context, login);
+      }
+      ExtensionContext.Store store = context.getStore(AUTHENTICATION_NAMESPACE);
+      LoginCredentials resolved = store.get(RESOLVED_CREDENTIALS, LoginCredentials.class);
+      if (resolved == null) {
+         LoginCredentials provider = super.resolveLoginCredentials(context, login);
+         String username = provider.username();
+         String password = provider.password();
+         resolved = new LoginCredentials() {
+            @Override public String username() { return username; }
+            @Override public String password() { return password; }
+         };
+         store.put(RESOLVED_CREDENTIALS, resolved);
+      }
+      return resolved;
+   }
+
+   /** Also close test-owned sessions when failed setup prevents afterTestExecution from running. */
+   @Override
+   public void afterEach(ExtensionContext context) {
+      try {
+         closeTestSessions();
+      } finally {
+         AuthenticationStateSetup.clear();
+         context.getStore(AUTHENTICATION_NAMESPACE).remove(RESOLVED_CREDENTIALS);
+      }
+   }
+
+   private void closeTestSessions() {
+      RuntimeException failure = null;
+      for (UiSession session : AuthenticationStateSetup.testSessions()) {
+         try {
+            if (!BaseLoginClientCore.getKeptDrivers().contains(session.getPage())) {
+               session.close();
+            }
+         } catch (RuntimeException closeFailure) {
+            if (failure == null) {
+               failure = closeFailure;
+            } else if (failure != closeFailure) {
+               failure.addSuppressed(closeFailure);
+            }
+         }
+      }
+      if (failure != null) {
+         throw failure;
+      }
+   }
 
    private static final String PLAYWRIGHT_PACKAGE = "com.microsoft.playwright";
 

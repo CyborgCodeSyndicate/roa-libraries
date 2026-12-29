@@ -23,4 +23,35 @@ class UiConfigTest {
       assertFalse(config.validationRetryEnabled());
       assertEquals(240L, config.validationTimeout());
    }
+
+   @Test
+   void nativeAuthenticationStateAndIndexedDbAreOptIn() {
+      UiConfig config = ConfigFactory.create(UiConfig.class);
+      assertFalse(config.useStorageState());
+      assertFalse(config.includeIndexedDbInStorageState());
+      assertEquals("", config.authenticationStateDirectory());
+      assertEquals("", config.authenticationStateScope());
+      assertArrayEquals(new String[]{"*"}, config.authenticationStateIdentityHeaders());
+      assertFalse(config.reloginOnRejectedState());
+      assertEquals("", config.authenticationRejectedSelector());
+   }
+
+   @Test
+   void existingConfigurationCanEnableNativeStateAndIndexedDb() {
+      UiConfig config = ConfigFactory.create(UiConfig.class, Map.of(
+            "authentication.storage.state.enabled", "true",
+            "authentication.storage.state.indexeddb", "true"));
+      assertTrue(config.useStorageState());
+      assertTrue(config.includeIndexedDbInStorageState());
+   }
+
+   @Test
+   void headerSelectionUsesExistingPropertyConfigurationAndSupportsAnEmptySelection() {
+      UiConfig selected = ConfigFactory.create(UiConfig.class,
+            Map.of("authentication.storage.state.identity.headers", "X-Tenant;X-Account"));
+      assertArrayEquals(new String[]{"X-Tenant", "X-Account"}, selected.authenticationStateIdentityHeaders());
+      UiConfig none = ConfigFactory.create(UiConfig.class,
+            Map.of("authentication.storage.state.identity.headers", ""));
+      assertTrue(java.util.Arrays.stream(none.authenticationStateIdentityHeaders()).allMatch(String::isBlank));
+   }
 }
